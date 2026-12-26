@@ -1,4 +1,4 @@
-import { appearance, fontSize, metric, radius, L, style, labelFont } from "./appearance.js";
+import { appearance, fontSize, metric, radius, style, labelFont } from "./appearance.js";
 // SPDX-License-Identifier: Apache-2.0
 // ProdAdvice for Herdr: customized interface and behavior, 2026. See NOTICE.
 // Find: one popup to search files by name, text inside files, and the text of open terminals.
@@ -11,9 +11,9 @@ import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
 import { spaces, panes, focused, exec, hc, run, theme, settings, props, closeOverlay, notify, shared } from "herdr";
 
 const MODES = [
-  { id: "files", get label() { return L("Files", "Файлы"); }, get hint() { return L("file name, in parts too: pa news 11", "имя файла, можно частями: pa news 11"); } },
-  { id: "text", get label() { return L("Text", "Текст"); }, get hint() { return L("text inside files (ripgrep)", "текст внутри файлов (ripgrep)"); } },
-  { id: "terms", get label() { return L("Terminals", "Терминалы"); }, get hint() { return L("screen and history of open terminals", "экран и история открытых терминалов"); } },
+  { id: "files", get label() { return "Files"; }, get hint() { return "file name, in parts too: pa news 11"; } },
+  { id: "text", get label() { return "Text"; }, get hint() { return "text inside files (ripgrep)"; } },
+  { id: "terms", get label() { return "Terminals"; }, get hint() { return "screen and history of open terminals"; } },
 ];
 const MAX_ROWS = 200, TERM_LINES = 3000;
 
@@ -56,7 +56,7 @@ export default class Find extends View {
     this.mode = "files"; this.at = 0; this.query = ""; this.seq = 0;
     this.files = null; this.hits = []; this.termText = null; this.busy = false; this.error = null;
     this.scroll = ScrollHandle.new();
-    this.input = InputState.new({ placeholder: L("Search for…", "Что ищем…") });
+    this.input = InputState.new({ placeholder: "Search for…" });
     this.input.on("change", (_e, cx) => { this.query = this.input.value(); this.at = 0; this.search(cx); });
     // Cmd/Ctrl+Enter also submits (secondary): the key handler sends that row
     // to the agent, so the plain "open in a tab" is only for Enter itself.
@@ -69,7 +69,7 @@ export default class Find extends View {
   // ---------- data ----------
 
   loadFiles(cx) {
-    if (!this.root) { this.error = L("Which folder? Click the panel you need and open search again", "Не понял, какая папка: кликни в нужную панель и открой ещё раз"); return; }
+    if (!this.root) { this.error = "Which folder? Click the panel you need and open search again"; return; }
     this.files = null; this.busy = true;
     const root = this.root;
     cx.spawn(async (cx) => {
@@ -77,8 +77,8 @@ export default class Find extends View {
         const r = await exec("rg", ["--files", "--hidden", ...(this.on ? [] : RG_SEP()), "-g", "!.git", "-g", "!.obsidian", "-g", "!.trash", "-g", "!*.pyc", "-g", "!.DS_Store", "--sortr", "modified"], { cwd: root, on: this.on, timeout: 20000 });
         if (root !== this.root) return;
         this.files = r.stdout.split(/\r?\n/).filter(Boolean);
-        this.error = r.code === 0 || this.files.length ? null : (r.stderr || L("rg could not read the folder", "rg не смог прочитать папку")).trim();
-      } catch (e) { this.error = L(`ripgrep (rg) is required: ${e}`, `Нужен ripgrep (rg): ${e}`); this.files = []; }
+        this.error = r.code === 0 || this.files.length ? null : (r.stderr || "rg could not read the folder").trim();
+      } catch (e) { this.error = `ripgrep (rg) is required: ${e}`; this.files = []; }
       this.busy = false; cx.notify();
     });
   }
@@ -180,17 +180,17 @@ export default class Find extends View {
     const abs = isWindowsPath(this.root) ? join(this.root, r.path) : `${this.root.replace(/\/$/, "")}/${r.path}`;
     if (how === "agent") {
       const term = this.agent;
-      if (!term) return notify({ title: L("No terminal", "Нет терминала"), body: L("Click the agent terminal and try again", "Кликни в терминал агента и попробуй снова"), level: "warning" });
+      if (!term) return notify({ title: "No terminal", body: "Click the agent terminal and try again", level: "warning" });
       const text = (/\s/.test(abs) ? `"${abs}"` : `@${abs}`) + " ";
       // Closing this popup ends its mod copy and cancels what it still awaits
       // (on Windows the clipboard helper takes ~0.3 s), so close only when the
       // clipboard is ready; pasteInto starts the rest at once.
-      await pasteInto(term, text, () => this.close()).catch((e) => { this.close(); notify({ title: L("Not sent", "Не отправлено"), body: String(e.message ?? e), level: "error" }); });
+      await pasteInto(term, text, () => this.close()).catch((e) => { this.close(); notify({ title: "Not sent", body: String(e.message ?? e), level: "error" }); });
       return;
     }
     if (how === "app") {
-      if (this.on) return notify({ title: L("File on another machine", "Файл на другой машине"), body: L("Only local files open in an app", "Открыть в приложении можно только локальные файлы"), level: "warning" });
-      await openExternal(abs).catch((e) => notify({ title: L("Not opened", "Не открылось"), body: String(e.message ?? e), level: "error" }));
+      if (this.on) return notify({ title: "File on another machine", body: "Only local files open in an app", level: "warning" });
+      await openExternal(abs).catch((e) => notify({ title: "Not opened", body: String(e.message ?? e), level: "error" }));
       this.close();
       return;
     }
@@ -240,10 +240,10 @@ export default class Find extends View {
 
     let status;
     if (this.error) status = this.error;
-    else if (this.busy) status = this.mode === "terms" ? L("Reading terminals…", "Читаю терминалы…") : L("Searching…", "Ищу…");
-    else if (this.mode === "files") status = q ? L(`${rows.length}${rows.length === MAX_ROWS ? "+" : ""} of ${this.files?.length ?? 0} files`, `${rows.length}${rows.length === MAX_ROWS ? "+" : ""} из ${this.files?.length ?? 0} файлов`) : L(`${this.files?.length ?? 0} files, recently changed first · name in parts: pa news 11`, `${this.files?.length ?? 0} файлов, сначала недавно изменённые · имя можно частями: pa news 11`);
-    else if (this.mode === "text") status = q.length < 2 ? L("Text inside files, at least 2 characters", "Текст внутри файлов, хотя бы 2 символа") : L(`${rows.length} matches`, `${rows.length} совпадений`);
-    else status = q ? L(`${rows.length} lines in ${this.termText?.length ?? 0} terminals`, `${rows.length} строк в ${this.termText?.length ?? 0} терминалах`) : L(`Searching ${panes().filter((p) => p.terminal).length} terminals`, `Ищу по ${panes().filter((p) => p.terminal).length} терминалам`);
+    else if (this.busy) status = this.mode === "terms" ? "Reading terminals…" : "Searching…";
+    else if (this.mode === "files") status = q ? `${rows.length}${rows.length === MAX_ROWS ? "+" : ""} of ${this.files?.length ?? 0} files` : `${this.files?.length ?? 0} files, recently changed first · name in parts: pa news 11`;
+    else if (this.mode === "text") status = q.length < 2 ? "Text inside files, at least 2 characters" : `${rows.length} matches`;
+    else status = q ? `${rows.length} lines in ${this.termText?.length ?? 0} terminals` : `Searching ${panes().filter((p) => p.terminal).length} terminals`;
 
     return v_flex().id("find").track_focus(this.h).w_full().min_h(0).p(16).gap(10).bg(t.popover).text_size(fontSize("find.body"))
       .on_key_down((e, cx) => {
@@ -273,7 +273,6 @@ export default class Find extends View {
       .child(v_flex().id("fd-list").h(Math.min(420, Math.max(rows.length, 1) * (this.mode === "files" ? metric("find.fileRow") : metric("find.resultRow"))) * 1).flex_none().overflow_y_scrollbar().track_scroll(this.scroll)
         .children(rows.map(row)))
       .child(div().text_size(fontSize("find.hint")).text_color(t.dim)
-        .child(L(`Tab mode · Enter open in a tab · ${shortcut("⌘Enter", "Ctrl+Enter")} to agent · ${shortcut("⌥Enter", "Alt+Enter")} in app · ${shortcut("⌃↑", "Ctrl+↑")} folder up`,
-          `Tab режим · Enter открыть во вкладке · ${shortcut("⌘Enter", "Ctrl+Enter")} в агента · ${shortcut("⌥Enter", "Alt+Enter")} в приложении · ${shortcut("⌃↑", "Ctrl+↑")} папка выше`)));
+        .child(`Tab mode · Enter open in a tab · ${shortcut("⌘Enter", "Ctrl+Enter")} to agent · ${shortcut("⌥Enter", "Alt+Enter")} in app · ${shortcut("⌃↑", "Ctrl+↑")} folder up`));
   }
 }

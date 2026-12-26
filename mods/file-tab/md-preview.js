@@ -51,27 +51,27 @@ export class MdPreview {
     else if (!remote) abs = `${this.dir}/${decodeURI(src.split(/[?#]/)[0])}`;
     if (remote) {
       const e = extOf(src);
-      if (VIDEO_EXT.test(e)) throw new Error("удалённое видео без постера");
+      if (VIDEO_EXT.test(e)) throw new Error("Remote video has no poster");
       const dest = `${cache}/${hash(src)}${OK_EXT.test(e) ? e : ".img"}`;
       if ((await exec("test", ["-s", dest])).code !== 0) {
         const r = await exec("curl", ["-fsSL", "--max-time", "40", "-o", dest, src]);
-        if (r.code !== 0) { await exec("rm", ["-f", dest]); throw new Error("не скачалось: " + (r.stderr || r.code)); }
+        if (r.code !== 0) { await exec("rm", ["-f", dest]); throw new Error("Download failed: " + (r.stderr || r.code)); }
       }
       return this.finish(dest);
     }
     abs = abs.replace(/\/\.\//g, "/");
-    if ((await exec("test", ["-f", abs])).code !== 0) throw new Error("нет файла: " + abs);
+    if ((await exec("test", ["-f", abs])).code !== 0) throw new Error("File not found: " + abs);
     const e = extOf(abs);
     if (VIDEO_EXT.test(e)) {
-      if (!videoFrame) throw new Error("видео");
+      if (!videoFrame) throw new Error("video");
       const dest = `${cache}/${hash(abs)}-frame.jpg`;
       if ((await exec("test", ["-s", dest])).code !== 0) {
         const r = await exec("ffmpeg", ["-v", "error", "-y", "-ss", "1", "-i", abs, "-frames:v", "1", "-vf", "scale=1280:-1", "-q:v", "3", dest], { timeout: 60000 });
-        if (r.code !== 0) throw new Error("кадр видео не снят (нужен ffmpeg)");
+        if (r.code !== 0) throw new Error("Could not extract a video frame (ffmpeg required)");
       }
       return this.finish(dest);
     }
-    if (!OK_EXT.test(e)) throw new Error("формат " + e + " не показывается");
+    if (!OK_EXT.test(e)) throw new Error("Format " + e + " is not supported");
     const dest = `${cache}/${hash(abs)}${e}`;
     await exec("ln", ["-sf", abs, dest]);
     return this.finish(dest);
@@ -106,11 +106,11 @@ export class MdPreview {
         el = this.picture(st);
         if (isVideo) el = div().relative().w_full().child(el)
           .child(h_flex().absolute().top(0).left(0).w_full().h_full().items_center().justify_center()
-            .child(div().px(16).py(8).rounded(radius(20)).bg("#000000a0").text_color("#ffffff").child("▶  видео")));
+            .child(div().px(16).py(8).rounded(radius(20)).bg("#000000a0").text_color("#ffffff").child("▶  video")));
       } else {
-        const msg = this.remote ? "файлы на другой машине не показываются" : !st || st.state === "loading" ? "загружаю…" : st.error;
+        const msg = this.remote ? "Files on another machine cannot be previewed" : !st || st.state === "loading" ? "Loading…" : st.error;
         el = div().px(12).py(10).rounded(radius(8)).bg(t.hover).text_size(fontSize("fileTab.meta")).text_color(t.dim)
-          .child(`${isVideo ? "▶ видео" : "картинка"}: ${b.alt || b.src} (${msg})`);
+          .child(`${isVideo ? "▶ video" : "image"}: ${b.alt || b.src} (${msg})`);
       }
       const box = v_flex().gap(6).w_full().child(el);
       if (b.caption) box.child(div().text_size(fontSize("fileTab.meta")).text_color(t.dim).child(TextView.markdown(`ft-md-cap-${i}`, b.caption)));

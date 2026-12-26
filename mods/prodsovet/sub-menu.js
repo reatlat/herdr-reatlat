@@ -5,7 +5,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex } from "gpui-base";
 import { props, theme, run, closeOverlay, terminals, panes } from "herdr";
-import { fontSize, metric, radius, L } from "./appearance.js";
+import { fontSize, metric, radius } from "./appearance.js";
 import { px } from "./agency.js";
 
 export function returnToParentItem(term, all, includeChild = false) {
@@ -13,7 +13,7 @@ export function returnToParentItem(term, all, includeChild = false) {
   if (!parent) return null;
   const name = parent.name || [parent.program?.name, parent.address].filter(Boolean).join(" ");
   const child = includeChild ? (term.name || term.address) + ": " : "";
-  return ["park", child + L(`Return to ${name}`, `Вернуть к ${name}`), "fold-down", () => run("terminal.park", { terminal: term.address })];
+  return ["park", child + `Return to ${name}`, "fold-down", () => run("terminal.park", { terminal: term.address })];
 }
 
 // terminal.keep uses the focused pane as its destination. Nested workers can
@@ -43,11 +43,11 @@ export function subAgentItems(address, allowDetach) {
   return [
     ...(park ? [park] : []),
     ...(!kept && allowDetach ? [
-        ["tab", L("Detach to a tab", "Открепить во вкладку"), "layers", keep("tab")],
-        ["right", L("Detach to the right", "Открепить справа"), "split-right", keep("right")],
-        ["down", L("Detach below", "Открепить снизу"), "split-down", keep("down")],
+        ["tab", "Detach to a tab", "layers", keep("tab")],
+        ["right", "Detach to the right", "split-right", keep("right")],
+        ["down", "Detach below", "split-down", keep("down")],
       ] : []),
-    ["kill", L("Stop agent", "Остановить агента"), "trash", () => run("terminal.kill", { terminal: address }), true],
+    ["kill", "Stop agent", "trash", () => run("terminal.kill", { terminal: address }), true],
   ];
 }
 
@@ -59,7 +59,7 @@ export default class SubAgentMenu extends View {
     const close = () => closeOverlay(p.overlay);
     return v_flex().id("sub-menu").track_focus(this.h).w_full().p(5).bg(t.popover).text_size(fontSize("tabMenu.body"))
       .on_key_down((e, cx) => { if (e.key === "escape") { close(); cx.stop_propagation(); } })
-      .when(!list.length, el => el.child(div().px(9).py(6).text_color(t.dim).child(L("This agent has ended.", "Агент уже завершился."))))
+      .when(!list.length, el => el.child(div().px(9).py(6).text_color(t.dim).child("This agent has ended.")))
       .children(list.map(([id, label, glyph, action, danger]) => {
         // Stopping takes a second click on the same item: no dialog, no accident.
         const armed = danger && this.arming;
@@ -72,7 +72,7 @@ export default class SubAgentMenu extends View {
             close(); action();
           })
           .child(svg(px(glyph)).size(15).flex_none().text_color(danger ? t.blocked : t.muted))
-          .child(armed ? L("Click again to stop", "Нажми ещё раз, чтобы остановить") : label);
+          .child(armed ? "Click again to stop" : label);
       }));
   }
 }

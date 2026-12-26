@@ -56,9 +56,6 @@ export function style(key) {
 export const radius = n => n * style("radiusScale");
 export const labelFont = () => (style("labelFont") === "mono" ? appearance().fonts.mono : null);
 export const brandFont = () => style("brandFont") ?? appearance().fonts.ui;
-// Interface language, shared by every mod: English unless "ru" is chosen.
-export const lang = () => (shared("ui.lang") === "ru" ? "ru" : "en");
-export const L = (en, ru) => (lang() === "ru" ? ru : en);
 // The agent kind's own accent (claude, codex, gemini, hermes, other), or null.
 export function agentAccent(kind) {
   const all = style("agentAccents");

@@ -51,7 +51,7 @@ class Clipboard:
             if self.user32.OpenClipboard(None):
                 return self
             time.sleep(0.02)
-        raise ValueError('Буфер обмена занят другой программой')
+        raise ValueError('The clipboard is busy')
 
     def __exit__(self, *_):
         self.user32.CloseClipboard()
@@ -75,43 +75,43 @@ def clipboard_get():
 
 def clipboard_set(text):
     if not isinstance(text, str):
-        raise ValueError('Нужен текст')
+        raise ValueError('Text is required')
     data = text.encode('utf-16-le') + b'\0\0'
     with Clipboard() as c:
         handle = c.kernel32.GlobalAlloc(GMEM_MOVEABLE, len(data))
         if not handle:
-            raise ValueError('Не хватило памяти для буфера обмена')
+            raise ValueError('Not enough memory for the clipboard')
         pointer = c.kernel32.GlobalLock(handle)
         if not pointer:
             c.kernel32.GlobalFree(handle)
-            raise ValueError('Не удалось записать буфер обмена')
+            raise ValueError('Could not write to the clipboard')
         c.ctypes.memmove(pointer, data, len(data))
         c.kernel32.GlobalUnlock(handle)
         c.user32.EmptyClipboard()
         # On success the clipboard owns the memory; free it only on failure.
         if not c.user32.SetClipboardData(CF_UNICODETEXT, handle):
             c.kernel32.GlobalFree(handle)
-            raise ValueError('Не удалось записать буфер обмена')
+            raise ValueError('Could not write to the clipboard')
 
 
 def local_path(value):
     if not isinstance(value, str) or '\0' in value or not os.path.isabs(value):
-        raise ValueError('Нужен абсолютный путь')
+        raise ValueError('An absolute path is required')
     path = os.path.normpath(value)
     if not os.path.lexists(path):
-        raise ValueError('Файл не найден')
+        raise ValueError('File not found')
     return path
 
 
 def open_target(target):
     if not isinstance(target, str) or '\0' in target:
-        raise ValueError('Нечего открывать')
+        raise ValueError('Nothing to open')
     if target.lower().startswith(LINKS):
         os.startfile(target)
         return
     path = local_path(target)
     if not os.path.isdir(path) and os.path.splitext(path)[1].lower() in RUNNABLE:
-        raise ValueError('Программы и скрипты не запускаются отсюда. Используйте «Показать в Проводнике».')
+        raise ValueError('Programs and scripts cannot be launched here. Use Show in Explorer instead.')
     os.startfile(path)
 
 
@@ -129,13 +129,13 @@ def reveal(value):
     ole32.CoInitialize(None)
     item = shell32.ILCreateFromPathW(path)
     if not item:
-        raise ValueError('Проводник не нашёл этот путь')
+        raise ValueError('Explorer could not find this path')
     try:
         result = shell32.SHOpenFolderAndSelectItems(item, 0, None, 0)
     finally:
         shell32.ILFree(item)
     if result != 0:
-        raise ValueError(f'Проводник не открылся (код {result & 0xFFFFFFFF:#x})')
+        raise ValueError(f'Explorer did not open (code {result & 0xFFFFFFFF:#x})')
 
 
 def run(request):
@@ -145,7 +145,7 @@ def run(request):
     if action == 'clipboard-set':
         delay = request.get('delay') or 0
         if not isinstance(delay, (int, float)) or not 0 <= delay <= 10:
-            raise ValueError('Неверная задержка')
+            raise ValueError('Invalid delay')
         time.sleep(delay)
         clipboard_set(request.get('text'))
         return {}
@@ -155,7 +155,7 @@ def run(request):
     if action == 'reveal':
         reveal(request.get('path'))
         return {}
-    raise ValueError('Неизвестное действие')
+    raise ValueError('Unknown action')
 
 
 def main():
@@ -163,7 +163,7 @@ def main():
     sys.stdout.reconfigure(encoding='utf-8')
     try:
         if sys.platform != 'win32':
-            raise ValueError('system.py нужен только на Windows')
+            raise ValueError('system.py is only needed on Windows')
         print(json.dumps(run(json.loads(sys.argv[1])), ensure_ascii=False))
     except Exception as error:
         print(json.dumps({'error': str(error)}, ensure_ascii=False))

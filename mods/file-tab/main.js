@@ -1,9 +1,9 @@
-import { appearance, fontSize, metric, radius, L, style } from "./appearance.js";
+import { appearance, fontSize, metric, radius, style } from "./appearance.js";
 // SPDX-License-Identifier: Apache-2.0
 // ProdAdvice for Herdr: customized interface and behavior, 2026. See NOTICE.
 // A file as its own tab, next to the terminal tabs.
 // Opened by find and my-files: run("tab.new", { name, mod: "file-tab", props: { file, on } }).
-// Edit and Cmd+S to save; double-click the name to rename the file; "Открыть в" sends it to Obsidian or VS Code.
+// Edit and Cmd+S to save; double-click the name to rename the file; "Open in" sends it to Obsidian or VS Code.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, InputState, Input, TextView, set_theme } from "gpui-base";
 import { props, exec, appHome, watchFolder, readTextFile, writeTextFile, theme, settings, focused, spaces, panes, run, notify, shared, setShared, nextCommand } from "herdr";
@@ -73,7 +73,7 @@ export default class FileTab extends View {
     this.ext = (this.file?.includes(".") ? this.file.split(".").pop() : "txt").toLowerCase();
     this.register();
     if (!this.tab) this.retryTab(cx);
-    if (!this.file) { this.error = L("No file path", "Нет пути к файлу"); return; }
+    if (!this.file) { this.error = "No file path"; return; }
     this.load(cx);
     cx.spawn(async (cx) => {
       for (;;) {
@@ -160,8 +160,8 @@ export default class FileTab extends View {
         this.syncDocument();
         if (file !== this.file) { this.load(cx); return; }
         this.applySelection(cx);
-        if (text === null) this.error = L("The file is missing or larger than 1 MB", "Файла нет или он больше 1 МБ");
-        else if (text.includes("\0")) this.error = L("Binary file, cannot show as text", "Бинарный файл, текстом не показать");
+        if (text === null) this.error = "The file is missing or larger than 1 MB";
+        else if (text.includes("\0")) this.error = "Binary file, cannot show as text";
         else {
           const t = theme();
           this.editable = !this.on; this.original = text;
@@ -172,7 +172,7 @@ export default class FileTab extends View {
           this.publish();
           this.watchDisk(cx);
         }
-      } catch (e) { this.error = L(`Could not open: ${e}`, `Не открылся: ${e}`); }
+      } catch (e) { this.error = `Could not open: ${e}`; }
       cx.notify();
     });
   }
@@ -283,17 +283,17 @@ export default class FileTab extends View {
 
   async save(cx) {
     this.syncDocument();
-    if (this.removed || isLocked(this.file)) { notify({ title: L("Not saved", "Не сохранено"), body: this.removed ? L("The file is in the Trash", "Файл находится в корзине") : L("Wait for the file operation", "Дождитесь файловой операции"), level: "warning" }); return; }
+    if (this.removed || isLocked(this.file)) { notify({ title: "Not saved", body: this.removed ? "The file is in the Trash" : "Wait for the file operation", level: "warning" }); return; }
     if (!this.dirty() || this.saving) return;
     const text = this.code.value();
     this.saving = true; this.publish(); cx.notify();
     try { await writeTextFile(this.file, text, this.original); this.original = text; this.saveError = null; }
-    catch (e) { this.saveError = L("The file changed on disk, not saved", "Файл изменился на диске, не сохранено"); }
+    catch (e) { this.saveError = "The file changed on disk, not saved"; }
     this.saving = false; this.snapshot(); cx.notify();
   }
 
   startRename(cx) {
-    if (this.on) return notify({ title: L("File on another machine", "Файл на другой машине"), body: L("Only a local file can be renamed", "Переименовать можно только локальный файл"), level: "warning" });
+    if (this.on) return notify({ title: "File on another machine", body: "Only a local file can be renamed", level: "warning" });
     this.renaming = InputState.new({ value: base(this.file) });
     this.renaming.on("submit", (_e, cx) => this.rename(cx));
     this.renaming.focus();
@@ -308,7 +308,7 @@ export default class FileTab extends View {
       this.syncDocument();
       await operation({ action: "rename", path: this.file, on: this.on }, name);
       this.syncDocument(); this.publish();
-    } catch (e) { notify({ title: L("Not renamed", "Не переименован"), body: String(e.message ?? e), level: "error" }); }
+    } catch (e) { notify({ title: "Not renamed", body: String(e.message ?? e), level: "error" }); }
     cx.notify();
   }
 
@@ -318,12 +318,12 @@ export default class FileTab extends View {
       // Both apps register a link handler on Windows: vscode://file/C:/x.md, obsidian://open?path=...
       const link = a.id === "obsidian" ? `obsidian://open?path=${encodeURIComponent(this.file)}` : `vscode://file/${encodeURI(native(this.file).replace(/\\/g, "/"))}`;
       try { await openExternal(link); }
-      catch (e) { notify({ title: L(`Could not open in ${a.label}`, `Не открылось в ${a.label}`), body: String(e.message ?? e), level: "error" }); }
+      catch (e) { notify({ title: `Could not open in ${a.label}`, body: String(e.message ?? e), level: "error" }); }
       return;
     }
     if (a.id === "obsidian") r = await exec("open", [`obsidian://open?path=${encodeURIComponent(this.file)}`]);
     else r = await exec("open", ["-a", a.app, this.file]);
-    if (r.code !== 0) notify({ title: L(`Could not open in ${a.label}`, `Не открылось в ${a.label}`), body: r.stderr.trim(), level: "error" });
+    if (r.code !== 0) notify({ title: `Could not open in ${a.label}`, body: r.stderr.trim(), level: "error" });
   }
 
   async close() {
@@ -381,12 +381,12 @@ export default class FileTab extends View {
         .child(div().flex_1().min_w(0).truncate().text_size(fontSize("fileTab.meta")).text_color(t.dim).child((this.on ? `${this.on}:` : "") + dir))
         .when(Boolean(this.saveError), (el) => el.child(div().text_size(fontSize("fileTab.meta")).text_color(t.blocked).child(this.saveError)))
         .when(md && Boolean(this.code), (el) => el
-          .child(btn("ft-edit", L("Text", "Текст"), (_e, cx) => { this.preview = false; cx.notify(); }, !this.preview))
-          .child(btn("ft-prev", L("Preview", "Превью"), (_e, cx) => { this.preview = true; cx.notify(); }, this.preview)))
-        .when(Boolean(this.code) && this.editable && !this.removed, (el) => el.child(btn("ft-save", this.saving ? L("Saving…", "Сохраняю…") : this.dirty() ? L(`Save ${shortcut("⌘S", "Ctrl+S")}`, `Сохранить ${shortcut("⌘S", "Ctrl+S")}`) : L("Saved", "Сохранено"), (_e, cx) => this.save(cx), this.dirty())))
-        .when(Boolean(this.code) && !this.editable, (el) => el.child(div().text_size(fontSize("fileTab.hint")).text_color(t.dim).child(L("read only", "только чтение"))))
-        .when(!this.on, (el) => el.child(btn("ft-open", L("Open in ▾", "Открыть в ▾"), (_e, cx) => { this.openMenu = !this.openMenu; cx.notify(); }, this.openMenu))))
-      .when(Boolean(this.removed), el => el.child(div().px(14).py(8).text_color(t.blocked).child(L("The file was moved to the Trash. The tab keeps its contents for viewing.", "Файл перемещён в корзину. Содержимое вкладки сохранено для просмотра."))))
+          .child(btn("ft-edit", "Text", (_e, cx) => { this.preview = false; cx.notify(); }, !this.preview))
+          .child(btn("ft-prev", "Preview", (_e, cx) => { this.preview = true; cx.notify(); }, this.preview)))
+        .when(Boolean(this.code) && this.editable && !this.removed, (el) => el.child(btn("ft-save", this.saving ? "Saving…" : this.dirty() ? `Save ${shortcut("⌘S", "Ctrl+S")}` : "Saved", (_e, cx) => this.save(cx), this.dirty())))
+        .when(Boolean(this.code) && !this.editable, (el) => el.child(div().text_size(fontSize("fileTab.hint")).text_color(t.dim).child("read only")))
+        .when(!this.on, (el) => el.child(btn("ft-open", "Open in ▾", (_e, cx) => { this.openMenu = !this.openMenu; cx.notify(); }, this.openMenu))))
+      .when(Boolean(this.removed), el => el.child(div().px(14).py(8).text_color(t.blocked).child("The file was moved to the Trash. The tab keeps its contents for viewing.")))
       .child(this.code
         ? (this.preview
           ? div().id("ft-md").flex_1().min_h(0).overflow_y_scrollbar().px(28).py(18).child(this.markdownPreview(cx))
@@ -394,8 +394,8 @@ export default class FileTab extends View {
               .on_mouse_down("left", (_e, cx) => this.applySelection(cx, true))
               .on_modifiers_changed((e, cx) => { if (e.modifiers?.shift) this.applySelection(cx, true); })
               .child(Editor.new(this.code).size_full()))
-        : div().p(16).text_color(this.error ? t.blocked : t.dim).child(this.error ?? L("Opening…", "Открываю…")))
-      // the "Открыть в" dropdown: a small box under the button, over the text
+        : div().p(16).text_color(this.error ? t.blocked : t.dim).child(this.error ?? "Opening…"))
+      // the "Open in" dropdown: a small box under the button, over the text
       .when(this.openMenu && !this.on, (el) => el.child(
         v_flex().id("ft-menu").absolute().top(38).right(12).w(170).p(4).gap(2)
           .rounded(radius(9)).border_1().border_color(t.border).bg(t.popover).shadow_lg()

@@ -1,5 +1,5 @@
 import { stored, isRecord } from "./storage.js";
-import { appearance, fontSize, metric, radius, style, labelFont, L } from "./appearance.js";
+import { appearance, fontSize, metric, radius, style, labelFont } from "./appearance.js";
 // SPDX-License-Identifier: Apache-2.0
 // ProdAdvice for Herdr: customized interface and behavior, 2026. See NOTICE.
 // Agents in grouped or priority views; parents take their most urgent sub-agent's place.
@@ -87,11 +87,11 @@ const kidStatus = (k, listed) => {
 };
 const showChildStatus = status => status === "working" || status === "blocked";
 const SORTS = [
-  { id: "priority", label: () => L("By urgency", "По срочности"), icon: "clock" },
-  { id: "grouped", label: () => L("By space", "По пространствам"), icon: "layers" },
+  { id: "priority", label: () => "By urgency", icon: "clock" },
+  { id: "grouped", label: () => "By space", icon: "layers" },
 ];
 const sortOf = () => SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[0];
-const SECTION = () => ({ 4: L("NEED YOU", "ЖДУТ ТЕБЯ"), 3: L("DONE", "ГОТОВО"), 2: L("WORKING", "РАБОТАЮТ"), 1: L("RESTING", "ОТДЫХАЮТ") });
+const SECTION = () => ({ 4: "NEED YOU", 3: "DONE", 2: "WORKING", 1: "RESTING" });
 const chrome = (name) => assetIcon(name, `mods/workspace-chrome/${name}.svg`);
 const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
 
@@ -202,7 +202,7 @@ export class Agents {
       .p(5)
       .bg(t.popover)
       .text_size(fontSize("agents.menu"))
-      .child(div().px(8).pt(4).pb(6).text_size(fontSize("agents.section")).text_color(t.dim).child(L("SORT", "СОРТИРОВКА")))
+      .child(div().px(8).pt(4).pb(6).text_size(fontSize("agents.section")).text_color(t.dim).child("SORT"))
       .children(SORTS.map((s) => h_flex()
         .id(`sort-${s.id}`)
         .h(metric("agents.menuRow"))
@@ -279,7 +279,7 @@ export class Agents {
 
   subMenuButton(t, k) {
     return div().id(`sub-more-${k.address}`).size(20).mr(4).flex_none().flex().items_center().justify_center()
-      .rounded(radius(4)).text_color(t.dim).cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip(L("More…", "Ещё…"))
+      .rounded(radius(4)).text_color(t.dim).cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip("More…")
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click((_e, cx) => { cx.stop_propagation(); this.subMenu(k.address, true); })
       .child(svg(px("more")).size(15));
@@ -294,7 +294,7 @@ export class Agents {
     const color = t[a.status] ?? t.dim;
     if (a.status === "working") return activitySpinner(google, agency() ? accentOf(a.program, t) : t.working).mx(1);
     if (a.status === "blocked" && compact) return div().size(14).flex_none().rounded(radius(4)).bg(t.blocked + "26").text_size(fontSize("agents.badge")).font_weight(appearance().weights.bold).text_color(t.blocked).flex().items_center().justify_center().child("!");
-    if (a.status === "blocked") return div().flex_none().px(6).h(18).rounded(radius(5)).bg(t.blocked + "26").text_size(fontSize("agents.badge")).font_weight(appearance().weights.semibold).text_color(t.blocked).flex().items_center().child(L("Needs you", "Ждёт тебя"));
+    if (a.status === "blocked") return div().flex_none().px(6).h(18).rounded(radius(5)).bg(t.blocked + "26").text_size(fontSize("agents.badge")).font_weight(appearance().weights.semibold).text_color(t.blocked).flex().items_center().child("Needs you");
     // Idle: a ring; done: a dot.
     if (a.status === "idle") return div().size(7).mx(3).flex_none().rounded(radius(4)).border(1.5).border_color(t.idle ?? t.dim);
     return div().size(7).mx(3).flex_none().rounded(radius(4)).bg(a.status === "done" ? color : t.dim + "00");
@@ -451,7 +451,7 @@ export class Agents {
         .text_color(t.dim)
         .cursor_pointer()
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
-        .tooltip(isPinned ? L("Unpin", "Открепить") : L("Pin to the top", "Закрепить сверху"))
+        .tooltip(isPinned ? "Unpin" : "Pin to the top")
         .on_click((_e, cx) => {
           cx.stop_propagation();
           this.dragEnd?.();
@@ -510,7 +510,7 @@ export class Agents {
           .child(h_flex().min_w(0).gap(6).items_center().text_size(fontSize("agents.meta")).text_color(t.dim)
             .when(a.status === "blocked", el => el.child(div().flex_none().text_color(tint).child(word("blocked"))))
             .when(Boolean(this.caption?.get(a.address)), el => el.child(this.caption.get(a.address)))
-            .when(a.status == null, el => el.child(div().text_color(t.dim).child(a.program?.shell ? L("TERMINAL", "ТЕРМИНАЛ") : L("STATUS UNKNOWN", "СТАТУС НЕИЗВЕСТЕН"))))
+            .when(a.status == null, el => el.child(div().text_color(t.dim).child(a.program?.shell ? "TERMINAL" : "STATUS UNKNOWN")))
             .when(Boolean(machine), el => el.child(div().flex_none().child(machine)))
             .when(Boolean(when), el => el.child(div().flex_none().child(duration(now - when))))))
         .when(subs.length > 0, el => el.child(fold(a, subs)))
@@ -521,7 +521,7 @@ export class Agents {
 
     // Groups in list order: spaces (grouped) or priority sections. Agents of a
     // space are next to each other in agents(), so neighbours make a group.
-    const groups = pinned.length ? [{ id: "pinned", label: L("PINNED", "ЗАКРЕПЛЕНЫ"), status: null, members: pinned }] : [];
+    const groups = pinned.length ? [{ id: "pinned", label: "PINNED", status: null, members: pinned }] : [];
     for (const a of rest) {
       const r = rankOf(a) || RANK.idle;
       const id = byPriority ? `sec-${r}` : `sp-${a.space}`;
@@ -579,7 +579,7 @@ export class Agents {
             .flex_none()
             .items_center()
             .justify_between()
-            .child(div().when(Boolean(labelFont()), (el) => el.font_family(labelFont())).text_size(fontSize("agents.group")).font_weight(appearance().weights.medium).text_color(t.dim).child(L("WORKSHOP", "МАСТЕРСКАЯ")))
+            .child(div().when(Boolean(labelFont()), (el) => el.font_family(labelFont())).text_size(fontSize("agents.group")).font_weight(appearance().weights.medium).text_color(t.dim).child("WORKSHOP"))
             .child(
               div()
                 .id("ag-sort")
@@ -587,7 +587,7 @@ export class Agents {
                 .text_color(t.dim)
                 .hover((s) => s.text_color(t.foreground))
                 .on_click(() => openOverlay({ mod: "prodsovet", kind: "popup", width: 200, height: 140, props: { role: "agents", sortMenu: true } }))
-                .tooltip(`${L("Sort agents", "Сортировка")}: ${sort.label()}`)
+                .tooltip(`${"Sort agents"}: ${sort.label()}`)
                 .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(14)),
             ),
         ),
@@ -597,7 +597,7 @@ export class Agents {
         el.child(
           h_flex().pl(16).pr(10).h(metric("agents.header")).pt(14).pb(5).flex_none().gap(8).items_center()
             .child(glitchy(() => div().font_family(labelFont() ?? appearance().fonts.ui).text_size(fontSize("files.body")).font_weight(appearance().weights.semibold),
-              L("WORKSHOP", "МАСТЕРСКАЯ"), t, { color: t.foreground, at: 150, length: 260 }))
+              "WORKSHOP", t, { color: t.foreground, at: 150, length: 260 }))
             .child(div().flex_1())
             .child(h_flex().flex_none().gap(2).items_center().children(SORTS.map((s) => {
               const on = s.id === sort.id;
@@ -612,11 +612,11 @@ export class Agents {
       )
       .when(list.length === 0 && !collapsed && agency(), (el) =>
         el.child(v_flex().px(16).gap(6)
-          .child(div().font_family(appearance().fonts.mono).text_size(fontSize("agents.secondary")).text_color(t.foreground).frames(typed(L("> start an agent", "> запусти агента")), 110))
-          .child(div().text_size(fontSize("agents.meta")).text_color(t.dim).child(L("Agents show up here once they report their status.", "Агенты появятся здесь, когда сообщат свой статус.")))),
+          .child(div().font_family(appearance().fonts.mono).text_size(fontSize("agents.secondary")).text_color(t.foreground).frames(typed("> start an agent"), 110))
+          .child(div().text_size(fontSize("agents.meta")).text_color(t.dim).child("Agents show up here once they report their status."))),
       )
       .when(list.length === 0 && !collapsed && !agency(), (el) =>
-        el.child(div().px(12).text_size(fontSize("agents.secondary")).text_color(t.dim).child(L("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.", "Статусов агентов пока нет. Агенты появятся здесь, когда сообщат свой статус. Старые версии и агенты внутри tmux могут не сообщать."))),
+        el.child(div().px(12).text_size(fontSize("agents.secondary")).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )
       .when(agency() && !collapsed, (el) => el.relative().child(div().absolute().bottom(0).left(0).w_full().h(84).overflow_hidden().child(halftone(t.foreground + "40"))))
       .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").children(rows))

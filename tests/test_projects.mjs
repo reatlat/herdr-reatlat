@@ -85,6 +85,12 @@ try {
  await test('real Git links checkout to its main repository, not its folder name',()=>{
    assert.equal(main.repo,linked.repo);assert.equal(main.linked,false);assert.equal(linked.linked,true);assert.equal(linked.branch,'feature/dashboard');
  });
+ await test('an accessible remote folder is not unavailable when Git cannot identify a repo',async()=>{
+   const cwd='/home/test';
+   const remote=async cmd=>cmd==='pwd' ? {code:0,stdout:`${cwd}\n`} : {code:127,stderr:'git unavailable'};
+   const old={cwd,on:'atomman',unavailable:true};
+   assert.deepEqual(plain(await inspectCheckout(remote,cwd,'atomman',old)),{cwd,on:'atomman',kind:'folder'});
+ });
  await test('unavailable checkout keeps its last verified identity',async()=>{
    const fail=async()=>{throw Error('offline');};const result=await inspectCheckout(fail,wt,null,linked);
    assert.equal(result.repo,main.repo);assert.equal(result.unavailable,true);
@@ -169,8 +175,23 @@ try {
    byId(grouped.render(cx),header).events.on_click(null,cx);
    view=grouped.render(cx);
    byId(view,row).events.on_click();
-   assert.deepEqual(plain(calls.at(-1)),{name:'space.new',args:{name:'idle',folder:idle,machine:'',tab:'Терминал'}});
+   assert.deepEqual(plain(calls.at(-1)),{name:'space.new',args:{name:'idle',folder:idle,machine:'',tab:'Terminal'}});
    const other=`project-folder-${pathKey(null,'Elsewhere')}`;
+   const drag=(from,to)=>{
+     byId(grouped.render(cx),from).events.on_mouse_down();
+     byId(grouped.render(cx),to).events.on_mouse_move({},cx);
+     byId(grouped.render(cx),to).events.on_mouse_up({},cx);
+   };
+   drag(other,header);
+   assert.ok(nodes(grouped.render(cx)).findIndex(n=>n.attrs.id===other)<nodes(grouped.render(cx)).findIndex(n=>n.attrs.id===header));
+   drag(row,other);
+   assert.deepEqual(plain(state.get('projects.virtual-groups.v1').map(g=>g.repos)),[[],[idle]]);
+   drag(row,`group-before-${other}`);
+   assert.ok(state.get('projects.virtual-groups.v1').some(g=>g.name===''&&g.repos.includes(idle)));
+   const afterDrop=nodes(grouped.render(cx)).map(n=>n.attrs.id);
+   assert.ok(afterDrop.indexOf(row)<afterDrop.indexOf(other));
+   drag(row,header);
+   state.delete('projects.order.v1');
    byId(view,`${row}-groups`).events.on_click(null,cx);
    const projectPopup=calls.at(-1).overlay;
    assert.equal(projectPopup.kind,'popup');
@@ -196,7 +217,7 @@ try {
  let tree=owner.render(cx);await flush();
  const pid=`project-${pathKey(null,main.repo)}`,cid=`checkout-${pathKey(null,linked.root)}`;
  await test('unified view groups with stable roots even when first terminal is at home',()=>{
-   assert.ok(byId(tree,pid));assert.ok(byId(tree,cid));assert.ok(!text(tree).includes('МАСТЕРСКАЯ'));assert.ok(text(tree).includes('ПРОЕКТЫ'));
+   assert.ok(byId(tree,pid));assert.ok(byId(tree,cid));assert.ok(!text(tree).includes('WORKSHOP'));assert.ok(text(tree).includes('PROJECTS'));
    assert.ok(!byId(tree,'ag-shell'));assert.ok(!byId(tree,'project-tab-doc'));assert.ok(byId(tree,'ag-a1'));
  });
  await test('adopted sub-agent appears exactly once beneath its parent and navigation includes it',()=>{
@@ -212,7 +233,7 @@ try {
        assert.equal(text(row._children.at(-1)),'Claude');
      }
      child.status='blocked';
-     assert.match(text(byId(owner.render(cx),'sub-a3')),/Ждёт тебя/);
+     assert.match(text(byId(owner.render(cx),'sub-a3')),/Needs you/);
    } finally {child.status=saved;tree=owner.render(cx);}
  });
  await test('a Google worker keeps the same green spinner in the tree, a detached tab and a split tab',()=>{
@@ -423,7 +444,7 @@ try {
    owner.projects.cache[pathKey(null,missing)]={cwd:missing,on:null,unavailable:true};
    owner.projects.checked.set(pathKey(null,missing),Date.now());
    tree=owner.render(cx);assert.ok(byId(tree,`checkout-${pathKey(null,missing)}`));
-   assert.ok(text(tree).includes('Папка недоступна'));
+   assert.ok(text(tree).includes('Folder unavailable'));
    assert.equal(state.get('projects.checkouts.v1')[pathKey(null,missing)].inferred,true);
    sp.pop();
  });
@@ -508,7 +529,7 @@ try {
    const folder=path.join(temp,'terminal-project');fs.mkdirSync(folder);
    pr={role:'open-project'};const dialog=new openerModule.namespace.default();dialog.init({},cx);await flush();
    dialog.path=folder;dialog.choice='terminal';calls.length=0;dialog.submit(cx);await flush();
-   const create=calls.find(c=>c.name==='space.new');assert.ok(create);assert.equal(create.args.argv,undefined);assert.equal(create.args.tab,'Терминал');pr={role:'projects'};
+   const create=calls.find(c=>c.name==='space.new');assert.ok(create);assert.equal(create.args.argv,undefined);assert.equal(create.args.tab,'Terminal');pr={role:'projects'};
  });
  await test('blank or invalid project paths never inherit the focused folder',async()=>{
    pr={role:'open-project'};const dialog=new openerModule.namespace.default();dialog.init({},cx);await flush();calls.length=0;
@@ -601,7 +622,7 @@ try {
  });
  await test('classic workshop retains its grouping and does not list shell-only sessions',async()=>{
    pr={role:'agents'};state.set('layout','PA-Light');const old=new mod.namespace.Agents();old.init({},cx);await flush();tree=old.render(cx);
-   assert.equal(old.projects,undefined);assert.ok(text(tree).includes('МАСТЕРСКАЯ'));assert.ok(!byId(tree,'project-list'));assert.ok(!byId(tree,'ag-shell'));
+   assert.equal(old.projects,undefined);assert.ok(text(tree).includes('WORKSHOP'));assert.ok(!byId(tree,'project-list'));assert.ok(!byId(tree,'ag-shell'));
  });
  await test('project scans cap concurrent checkouts at six and deduplicate overlapping refreshes',async()=>{
    const tree=new (await load(path.join(root,'mods/prodsovet/projects.js'))).namespace.ProjectTree();

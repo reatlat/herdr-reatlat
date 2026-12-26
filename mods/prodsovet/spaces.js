@@ -1,10 +1,10 @@
 import { stored, isRecord } from "./storage.js";
-import { appearance, fontSize, radius, labelFont, L } from "./appearance.js";
+import { appearance, fontSize, radius, labelFont } from "./appearance.js";
 // SPDX-License-Identifier: Apache-2.0
 // ProdAdvice for Herdr: customized interface and behavior, 2026. See NOTICE.
 // Derived from Herdr App's stock "spaces" mod (Apache-2.0): agency styling
 // (square letter tiles, the shared tinted selection, pixel icons and a
-// glitching title) and EN/RU strings. Behavior is unchanged.
+// and glitching title). Behavior is unchanged.
 //
 // Workspace spaces: stable colored avatars, worktrees under their checkout,
 // grouped by machine when more than one is known. After a space's name, the repo
@@ -317,7 +317,7 @@ export class Spaces {
       return layout === "loading" || (!layout && this.machines.some(k => k.name === m && k.state === "connected"))
         || spaces().some(s => (s.machine ?? null) === m && !this.shown.has(s.id));
     };
-    const loadingRow = m => h_flex().id(`machine-loading-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).items_center().when(collapsed, el => el.justify_center()).text_size(12).text_color(t.dim).child(collapsed ? "…" : L("Loading…", "Загрузка…"));
+    const loadingRow = m => h_flex().id(`machine-loading-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).items_center().when(collapsed, el => el.justify_center()).text_size(12).text_color(t.dim).child(collapsed ? "…" : "Loading…");
     if (!remote.length) return loading(null) && !rows.length ? [loadingRow(null)] : rows.map(draw);
     const machineNames = [null, ...remote];
     return machineNames.flatMap((m) => {
@@ -332,7 +332,7 @@ export class Spaces {
       const badge = div().absolute().right(-3).bottom(-2).size(6).border_1().border_color(t.chrome).bg(connected ? t.ansi2 : t.dim);
       const head = h_flex().id(`machine-${m ?? "local"}`).h(26).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().text_size(fontSize("agents.meta")).text_color(t.dim)
         .when(Boolean(labelFont()), el => el.font_family(labelFont()))
-        .when(collapsed, el => el.mt(4).w(RAIL_CELL).justify_center().tooltip(login ? `${m} ${L("needs a login: run", "нужен вход: выполни")} ${login}.` : m ? `${m} · ${connected ? L("connected", "подключена") : (machine?.state ?? "asleep").replace(/_/g, " ")}` : L("This computer", "Этот компьютер")))
+        .when(collapsed, el => el.mt(4).w(RAIL_CELL).justify_center().tooltip(login ? `${m} ${"needs a login: run"} ${login}.` : m ? `${m} · ${connected ? "connected" : (machine?.state ?? "asleep").replace(/_/g, " ")}` : "This computer"))
         .cursor_pointer().hover(s => s.bg(t.hover))
         .on_click((_e, cx) => {
           if (collapsed && login) { run("app.settings", { section: "machines" }); return; }
@@ -342,15 +342,15 @@ export class Spaces {
         })
         .when(!collapsed, el => el.child(icon))
         .when(collapsed, el => el.child(div().relative().flex_none().child(icon).when(Boolean(m), el => el.child(badge))))
-        .when(!collapsed, el => el.child(div().flex_1().truncate().child((m ?? L("This computer", "Этот компьютер")).toUpperCase()))
+        .when(!collapsed, el => el.child(div().flex_1().truncate().child((m ?? "This computer").toUpperCase()))
           .when(!connected && !rebuilt && !login, el => el.child(div().flex_none().child((machine?.state ?? "asleep").replace(/_/g, " "))))
           .when(rebuilt, el => el.child(h_flex().flex_none().gap(3).items_center()
-            .child(div().max_w(140).truncate().child(repair?.error || L("rebuilt ·", "пересобрана ·")))
+            .child(div().max_w(140).truncate().child(repair?.error || "rebuilt ·"))
             .child(div().id(`machine-connect-${m}`).text_color(repair?.error ? t.blocked : t.muted)
               .hover(s => s.text_color(t.foreground))
-              .tooltip(repair?.error || L("This machine was rebuilt or replaced. Click to connect to the new one.", "Машину пересобрали или заменили. Нажми, чтобы подключиться к новой."))
+              .tooltip(repair?.error || "This machine was rebuilt or replaced. Click to connect to the new one.")
               .on_click((_e, cx) => { cx.stop_propagation(); this.reconnect(machine, cx); })
-              .child(repair?.busy ? L("Connecting…", "Подключаюсь…") : L("Connect", "Подключить")))))
+              .child(repair?.busy ? "Connecting…" : "Connect"))))
           .when(connected, el => el.child(div().id(`machine-add-${m ?? "local"}`).flex_none().p(3).hover(s => s.bg(t.hover).text_color(t.foreground))
             .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", { machine: m ?? "" }); }).child(svg(px("plus")).size(15))))
           .child(div().size(6).flex_none().bg(connected ? t.done : t.dim))
@@ -358,20 +358,20 @@ export class Spaces {
       const empty = h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center()
         .text_size(12).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
         .on_click(() => run("space.new", { machine: m ?? "" }))
-        .when(collapsed, el => el.w(RAIL_CELL).justify_center().tooltip(`${L("New space on", "Новое пространство на")} ${m ?? L("this computer", "этом компьютере")}`)
+        .when(collapsed, el => el.w(RAIL_CELL).justify_center().tooltip(`${"New space on"} ${m ?? "this computer"}`)
           .child(h_flex().size(18).border_1().border_color(t.dim).items_center().justify_center()
             .child(svg(px("plus")).size(15))))
-        .when(!collapsed, el => el.child(svg(px("plus")).size(15)).child(L("New space there", "Новое пространство здесь")));
+        .when(!collapsed, el => el.child(svg(px("plus")).size(15)).child("New space there"));
       if (!collapsed && rebuilt) return [head];
       const cell = collapsed ? railCell : (el) => el;
       const guidance = !collapsed && login ? [v_flex().px(8).pb(6).gap(3).flex_none()
-        .child(div().text_size(11).text_color(t.blocked).child(L("needs a login: run", "нужен вход: выполни")))
+        .child(div().text_size(11).text_color(t.blocked).child("needs a login: run"))
         .child(h_flex().gap(5).items_center()
           .child(div().flex_1().min_w(0).truncate().tooltip(login).text_size(11).text_color(t.muted).child(login))
           .child(div().id(`machine-login-copy-${m}`).flex_none().px(5).py(2)
             .text_size(11).text_color(t.foreground).bg(t.raised).cursor_pointer().hover(s => s.bg(t.hover))
             .on_click((_e, cx) => { cx.stop_propagation(); cx.write_to_clipboard(login); this.copiedLogin = login; cx.notify(); })
-            .child(this.copiedLogin === login ? L("Copied", "Скопировано") : L("Copy", "Копировать"))))] : [];
+            .child(this.copiedLogin === login ? "Copied" : "Copy")))] : [];
       return [cell(head), ...guidance, ...(folded ? [] : mine.length ? mine.map(draw) : [loading(m) ? loadingRow(m) : cell(empty)])];
     });
   }
@@ -490,7 +490,7 @@ export class Spaces {
       .child(h_flex().h(34).pl(16).pr(10).items_center().justify_between().text_size(fontSize("files.body")).text_color(t.dim)
         .when(collapsed, el => el.pl(0).pr(0).justify_center())
         .when(!collapsed, el => el
-          .child(glitchy(() => div().font_family(labelFont() ?? appearance().fonts.ui).font_weight(appearance().weights.semibold), L("SPACES", "ПРОСТРАНСТВА"), t, { color: t.foreground, at: 40, length: 230 })))
+          .child(glitchy(() => div().font_family(labelFont() ?? appearance().fonts.ui).font_weight(appearance().weights.semibold), "SPACES", t, { color: t.foreground, at: 40, length: 230 })))
         .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().hover(s => s.bg(t.hover).text_color(t.foreground))
           .on_click(() => run("space.new")).child(svg(px("plus")).size(15))))
       .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always")

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Stable checkout identities, independent of terminal cwd, names and agent status.
-import { isWindowsPath, native, samePath } from "./filesystem.js";
+import { isWindowsPath, native, onWindows, samePath } from "./filesystem.js";
 
 export function editProjectGroups(groups, machine, { type, name, folder, previous }) {
   name = name.trim();
@@ -36,7 +36,20 @@ export const leaf = path => path?.replace(/[/\\]+$/, "").split(/[/\\]/).pop() ||
 const gitPath = path => native(path);
 
 export async function inspectCheckout(exec, cwd, on, previous) {
-  const git = args => exec("git", args, { cwd, on, timeout: 8000 });
+  const options = { cwd, on, timeout: 8000 };
+  const git = args => exec("git", args, options);
+  const plain = { cwd, on, kind: "folder" };
+  const fallback = async () => {
+    try {
+      const folder = onWindows(on) ? await exec("cmd.exe", ["/d", "/c", "cd"], options) : await exec("pwd", ["-P"], options);
+      if (folder.code === 0) {
+        if (!previous?.repo) return plain;
+        const { unavailable, ...known } = previous;
+        return { ...known, cwd, on };
+      }
+    } catch {}
+    return { ...previous, cwd, on, unavailable: true };
+  };
   try {
     const [top, common, branch] = await Promise.all([
       git(["rev-parse", "--path-format=absolute", "--show-toplevel"]),
@@ -44,8 +57,8 @@ export async function inspectCheckout(exec, cwd, on, previous) {
       git(["symbolic-ref", "--quiet", "--short", "HEAD"]),
     ]);
     if (top.code || common.code) {
-      if (/not a git repository/i.test(top.stderr || common.stderr)) return { cwd, on, kind: "folder" };
-      return { ...previous, cwd, on, unavailable: true };
+      if ([top, common].some(r => r.code && /not a git repository/i.test(`${r.stderr ?? ""} ${r.stdout ?? ""}`))) return plain;
+      return fallback();
     }
     const root = gitPath(top.stdout.trimEnd()), repo = gitPath(common.stdout.trimEnd());
     const sep = isWindowsPath(root) ? "\\" : "/";
@@ -53,7 +66,7 @@ export async function inspectCheckout(exec, cwd, on, previous) {
     const own = root.endsWith(sep) ? `${root}.git` : `${root}${sep}.git`;
     return { cwd, on, root, repo, main, kind: "git", linked: !samePath(repo, own), branch: branch.code ? "(detached)" : branch.stdout.trim() };
   } catch {
-    return { ...previous, cwd, on, unavailable: true };
+    return fallback();
   }
 }
 

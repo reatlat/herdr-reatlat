@@ -1,5 +1,5 @@
 import { stored, listOr } from "./storage.js";
-import { appearance, fontSize, metric, radius, L, advanced } from "./appearance.js";
+import { appearance, fontSize, metric, radius, advanced } from "./appearance.js";
 import { agency, accentOf, activitySpinner, googleActivityColor, selected as selectedLook, hovered, icon, settled } from "./agency.js";
 // SPDX-License-Identifier: Apache-2.0
 // ProdAdvice for Herdr: customized interface and behavior, 2026. See NOTICE.
@@ -84,7 +84,7 @@ export default class Tabs extends View {
       const source = working.find(p => p.focused) ?? working[0] ?? lead;
       const automatic = !c.named && (/^\d+$/.test(c.name) || /^tb\d+$/.test(c.name));
       const conversation = (!c.named || c.name === program?.name) && conversationTitle(lead, byAddress.get(lead?.terminal));
-      const name = conversation || (unified && automatic ? (program?.agent ? program.name : L("Terminal", "Терминал")) + ` ${i + 1}` : /^tb\d+$/.test(c.name) ? program?.name ?? "Terminal" : c.name);
+      const name = conversation || (unified && automatic ? (program?.agent ? program.name : "Terminal") + ` ${i + 1}` : /^tb\d+$/.test(c.name) ? program?.name ?? "Terminal" : c.name);
       // Agency: the active tab has the one neutral selected fill.
       const deco = agency() && c.active;
       return h_flex().id(`tab-${c.id}`).h(metric("tabs.row")).px(10).gap(7).rounded(radius(7)).items_center().flex_none().text_size(fontSize("tabs.body"))
@@ -148,10 +148,10 @@ export default class Tabs extends View {
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
       .child(button("tab-new", agency() ? svg(icon("plus")).size(15) : "+", () => unified ? openSessionMenu(space) : openOverlay({ mod: "prodsovet", kind: "popup", width: 250, height: 512, props: { role: "new-menu" } })))
-      .when(enabled.includes("files"), el => el.child(panelButton("files", L("Files", "Файлы"), icon("file", "mods/files/file.svg"))))
-      .when(enabled.includes("changes"), el => el.child(panelButton("changes", L("Changes", "Изменения"), icon("changes", "mods/changes/changes.svg"))))
+      .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", icon("file", "mods/files/file.svg"))))
+      .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", icon("changes", "mods/changes/changes.svg"))))
       .when(enabled.includes("github"), el => el.child(panelButton("github", "GitHub", icon("pr", "mods/workspace-chrome/branch.svg"))))
-      .when(enabled.includes("issues"), el => el.child(panelButton("issues", L("Issues", "Задачи"), "mods/prodsovet/art/px/issue.svg")))
+      .when(enabled.includes("issues"), el => el.child(panelButton("issues", "Issues", "mods/prodsovet/art/px/issue.svg")))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
         .child(button("close-window", w.platform === "windows" ? svg("mods/tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));

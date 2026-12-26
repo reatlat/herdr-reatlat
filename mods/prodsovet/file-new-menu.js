@@ -1,4 +1,4 @@
-import { appearance, fontSize, metric, radius, L, advanced } from "./appearance.js";
+import { appearance, fontSize, metric, radius, advanced } from "./appearance.js";
 import { agency, px } from "./agency.js";
 import { mono, tint, kbd, glyphTile, projectTile } from "./project-ui.js";
 import { leaf } from "./project-model.js";
@@ -65,7 +65,7 @@ export default class NewMenu extends View {
   renderProject(space, choices, installed) {
     const t = theme();
     const cwd = workspace(space?.id).cwd || "";
-    const name = cwd ? leaf(cwd) : L("Project", "Проект");
+    const name = cwd ? leaf(cwd) : "Project";
     const where = cwd && tilde(cwd) !== "~" ? tilde(cwd) : cwd;
     const pxIcon = n => div().size(22).flex_none().flex().items_center().justify_center().child(svg(px(n)).size(15).text_color(t.muted));
     const worktree = action => () => openOverlay({ mod: "worktree", kind: "dialog", width: action === "new" ? 460 : 560, height: action === "new" ? 280 : 480, props: { space: space?.id, folder: cwd, action } });
@@ -79,7 +79,7 @@ export default class NewMenu extends View {
         newTerminal("tab", space?.id, agent.run, agent.name);
       })
       .child(v_flex().flex_none().px(12).pt(11).pb(10).gap(7).border_b(1).border_color(t.border)
-        .child(div().font_family(mono()).text_size(fontSize("agents.meta")).font_weight(appearance().weights.semibold).text_color(t.foreground).child(L("NEW SESSION", "НОВАЯ СЕССИЯ")))
+        .child(div().font_family(mono()).text_size(fontSize("agents.meta")).font_weight(appearance().weights.semibold).text_color(t.foreground).child("NEW SESSION"))
         .child(h_flex().gap(8).items_center().min_w(0)
           .child(projectTile(t, space, name, 20))
           .child(v_flex().flex_1().min_w(0)
@@ -87,16 +87,16 @@ export default class NewMenu extends View {
             .child(div().truncate().tooltip(cwd).font_family(mono()).text_size(10).text_color(t.dim).child(where)))
           .when(Boolean(space?.machine), el => el.child(svg(px("server")).size(13).flex_none().text_color(t.muted).tooltip(space.machine)))))
       .child(v_flex().flex_1().min_h(0).p(5)
-        .child(div().px(8).pt(4).pb(4).font_family(mono()).text_size(10).text_color(t.dim).child(L("AGENTS", "АГЕНТЫ")))
+        .child(div().px(8).pt(4).pb(4).font_family(mono()).text_size(10).text_color(t.dim).child("AGENTS"))
         .child(v_flex().flex_1().min_h(0).overflow_y_scrollbar()
           .children(choices.map((a, i) => this.projectRow(a.key, glyphTile(t, a, 22, a.installed ? tint(t, a.key) : t.dim), a.name,
-            () => newTerminal("tab", space?.id, a.run, a.name), a.installed ? (i < 9 ? String(i + 1) : "") : L("not installed", "не установлен"), a.installed, tint(t, a.key))))
+            () => newTerminal("tab", space?.id, a.run, a.name), a.installed ? (i < 9 ? String(i + 1) : "") : "not installed", a.installed, tint(t, a.key))))
           .when(this.failed || this.agents.length === 0, el => el.child(div().px(8).py(8).text_size(12).text_color(t.dim)
-            .child(this.failed ? L("Could not check installed agents", "Не удалось проверить агентов") : L("Checking installed agents…", "Проверяю установленных агентов…")))))
+            .child(this.failed ? "Could not check installed agents" : "Checking installed agents…"))))
         .child(div().h(1).mx(4).my(5).flex_none().bg(t.border))
-        .child(this.projectRow("terminal", pxIcon("terminal"), L("Open terminal", "Открыть терминал"), () => newTerminal("tab", space?.id), shortcut("tab.new")))
-        .child(this.projectRow("worktree", pxIcon("branch"), L("Create worktree…", "Создать worktree…"), worktree("new"), "", Boolean(space)))
-        .child(this.projectRow("worktree-open", pxIcon("folder"), L("Open worktree…", "Открыть worktree…"), worktree("open"), "", Boolean(space))));
+        .child(this.projectRow("terminal", pxIcon("terminal"), "Open terminal", () => newTerminal("tab", space?.id), shortcut("tab.new")))
+        .child(this.projectRow("worktree", pxIcon("branch"), "Create worktree…", worktree("new"), "", Boolean(space)))
+        .child(this.projectRow("worktree-open", pxIcon("folder"), "Open worktree…", worktree("open"), "", Boolean(space))));
   }
   render() {
     const t = theme();
@@ -114,15 +114,15 @@ export default class NewMenu extends View {
         closeOverlay(props().overlay);
         newTerminal("tab", space?.id, agent.run, agent.name);
       })
-      .child(this.row("terminal", svg(agency() ? px("terminal") : "icons/shell.svg").size(agency() ? 15 : 14), L("Terminal", "Терминал"), () => newTerminal("tab", space?.id), shortcut("tab.new")))
-      .child(div().px(9).pt(8).pb(4).text_size(fontSize("newMenu.hint")).text_color(t.dim).child(L("Start an agent", "Запустить агента")))
+      .child(this.row("terminal", svg(agency() ? px("terminal") : "icons/shell.svg").size(agency() ? 15 : 14), "Terminal", () => newTerminal("tab", space?.id), shortcut("tab.new")))
+      .child(div().px(9).pt(8).pb(4).text_size(fontSize("newMenu.hint")).text_color(t.dim).child("Start an agent"))
       .child(v_flex().flex_1().min_h(0).overflow_y_scrollbar()
         .children(choices.map((a, i) => this.row(a.key, a.tint ? svg(a.icon).size(14).text_color(t.foreground) : image(a.icon).size(14), a.name,
-          () => newTerminal("tab", space?.id, a.run, a.name), a.installed ? (i < 9 ? String(i + 1) : "") : L("not installed", "не установлен"), a.installed)))
-        .when(this.failed || this.agents.length === 0, el => el.child(div().px(9).py(6).text_color(t.dim).child(this.failed ? L("Could not check installed agents", "Не удалось проверить агентов") : L("Checking installed agents…", "Проверяю установленных агентов…")))))
+          () => newTerminal("tab", space?.id, a.run, a.name), a.installed ? (i < 9 ? String(i + 1) : "") : "not installed", a.installed)))
+        .when(this.failed || this.agents.length === 0, el => el.child(div().px(9).py(6).text_color(t.dim).child(this.failed ? "Could not check installed agents" : "Checking installed agents…"))))
       .child(div().h(1).mx(4).my(5).bg(t.border))
-      .child(this.row("space", (agency() ? svg(px("plus")).size(15) : div().w(14).child("+")), L("New space", "Новое пространство"), () => run("space.new"), shortcut("space.new")))
-      .child(this.row("worktree", svg(agency() ? px("branch") : "mods/workspace-chrome/branch.svg").size(agency() ? 15 : 14), L("Create worktree…", "Создать worktree…"), () => openOverlay({ mod: "worktree", kind: "dialog", width: 460, height: 280, props: { space: space?.id, folder: props()?.space ? workspace(space?.id).cwd : panes().find(p => p.focused)?.cwd, action: "new" } }), "", Boolean(space)))
-      .child(this.row("worktree-open", svg(agency() ? px("branch") : "mods/workspace-chrome/branch.svg").size(agency() ? 15 : 14), L("Open worktree\u2026", "Открыть worktree…"), () => openOverlay({ mod: "worktree", kind: "dialog", width: 560, height: 480, props: { space: space?.id, folder: props()?.space ? workspace(space?.id).cwd : panes().find(p => p.focused)?.cwd, action: "open" } }), "", Boolean(space)));
+      .child(this.row("space", (agency() ? svg(px("plus")).size(15) : div().w(14).child("+")), "New space", () => run("space.new"), shortcut("space.new")))
+      .child(this.row("worktree", svg(agency() ? px("branch") : "mods/workspace-chrome/branch.svg").size(agency() ? 15 : 14), "Create worktree…", () => openOverlay({ mod: "worktree", kind: "dialog", width: 460, height: 280, props: { space: space?.id, folder: props()?.space ? workspace(space?.id).cwd : panes().find(p => p.focused)?.cwd, action: "new" } }), "", Boolean(space)))
+      .child(this.row("worktree-open", svg(agency() ? px("branch") : "mods/workspace-chrome/branch.svg").size(agency() ? 15 : 14), "Open worktree\u2026", () => openOverlay({ mod: "worktree", kind: "dialog", width: 560, height: 480, props: { space: space?.id, folder: props()?.space ? workspace(space?.id).cwd : panes().find(p => p.focused)?.cwd, action: "open" } }), "", Boolean(space)));
   }
 }

@@ -6,14 +6,14 @@ import { spaces, machines, knownAgents, pickFolder, exec, run, theme, props, clo
 import { workspace, isAbsolute, localOperation, onWindows, thisComputer } from "./filesystem.js";
 import { inspectCheckout, pathKey, leaf } from "./project-model.js";
 import { preferredSpace } from "./project-context.js";
-import { L, radius, appearance, fontSize } from "./appearance.js";
+import { radius, appearance, fontSize } from "./appearance.js";
 import { px, glitchy } from "./agency.js";
 import { mono, tint, stepLabel, kbd, glyphTile } from "./project-ui.js";
 
 export default class OpenProject extends View {
   init(_props, cx) {
     this.on = null; this.path = ""; this.choice = "terminal"; this.agents = []; this.busy = false;
-    this.input = InputState.new({ value: "", placeholder: L("Absolute project folder", "Полный путь к папке проекта") });
+    this.input = InputState.new({ value: "", placeholder: "Absolute project folder" });
     this.input.on("change", (_e, cx) => { this.path = this.input.value(); this.error = ""; cx.notify(); });
     this.input.on("submit", (_e, cx) => this.submit(cx));
     this.handle = cx.focus_handle(); this.handle.focus();
@@ -65,7 +65,7 @@ export default class OpenProject extends View {
     this.picking = true; this.error = ""; cx.notify();
     cx.spawn(async cx => {
       try {
-        const path = await pickFolder({ prompt: L("Open project folder", "Открыть папку проекта") });
+        const path = await pickFolder({ prompt: "Open project folder" });
         if (path && !this.closed) {
           this.path = path; this.input.set_value(path);
           this.picking = false;
@@ -79,7 +79,7 @@ export default class OpenProject extends View {
   submit(cx) {
     if (this.busy || this.picking || this.closed || (this.loading && this.choice !== "terminal")) return;
     const path = this.path.trim(), on = this.on;
-    if (on ? !path.startsWith("/") : !isAbsolute(path)) { this.error = L("Choose a folder or enter its absolute path.", "Выбери папку или введи полный путь к ней."); cx.notify(); return; }
+    if (on ? !path.startsWith("/") : !isAbsolute(path)) { this.error = "Choose a folder or enter its absolute path."; cx.notify(); return; }
     const agent = this.agents.find(a => a.key === this.choice);
     if (this.choice !== "terminal" && !agent) return;
     this.busy = true; this.error = ""; cx.notify();
@@ -87,7 +87,7 @@ export default class OpenProject extends View {
       try {
         // cwd is passed separately, never interpolated into shell source.
         // Windows has no pwd: file-ops.py resolves the folder (links included) instead.
-        const cantOpen = () => Error(L("This folder cannot be opened on the selected computer.", "Не удалось открыть папку на выбранном компьютере."));
+        const cantOpen = () => Error("This folder cannot be opened on the selected computer.");
         let cwd;
         if (onWindows(on)) cwd = (await localOperation({ action: "resolve", path }).catch(() => { throw cantOpen(); })).path;
         else {
@@ -110,7 +110,7 @@ export default class OpenProject extends View {
         if (this.closed) return;
         const existing = preferredSpace(candidates);
         if (existing) run("space.select", { id: existing.id });
-        else run("space.new", { name: leaf(folder), folder, machine: on ?? "", tab: agent?.name ?? L("Terminal", "Терминал"), ...(agent ? { argv: agent.run } : {}) });
+        else run("space.new", { name: leaf(folder), folder, machine: on ?? "", tab: agent?.name ?? "Terminal", ...(agent ? { argv: agent.run } : {}) });
         closeOverlay(props().overlay);
       } catch (e) { this.error = String(e.message ?? e); }
       this.busy = false; cx.notify();
@@ -122,7 +122,7 @@ export default class OpenProject extends View {
 
   machineTile(t, m) {
     const on = this.on === m.name, ready = m.layout === "ready", enabled = ready && !this.busy && !this.picking;
-    const state = !m.name ? thisComputer() : ready ? L("REMOTE", "УДАЛЁННЫЙ") : m.layout === "loading" ? L("CONNECTING", "ПОДКЛЮЧАЮ") : L("OFFLINE", "НЕТ СВЯЗИ");
+    const state = !m.name ? thisComputer() : ready ? "REMOTE" : m.layout === "loading" ? "CONNECTING" : "OFFLINE";
     return h_flex().id(`project-machine-${m.name ?? "local"}`).h(48).flex_1().min_w(170).px(12).gap(10).items_center().rounded(radius(6))
       .border_1().border_color(on ? t.foreground + "70" : t.border).bg(on ? t.foreground + "14" : t.surface)
       .when(enabled && !on, el => el.cursor_pointer().hover(s => s.bg(t.hover).border_color(t.input)))
@@ -130,7 +130,7 @@ export default class OpenProject extends View {
       .when(!ready, el => el.opacity(0.5))
       .child(svg(px(m.name ? "server" : "monitor")).size(15).flex_none().text_color(on ? t.foreground : t.muted))
       .child(v_flex().flex_1().min_w(0).gap(1)
-        .child(div().truncate().text_size(fontSize("agents.body")).text_color(t.foreground).child(m.name ?? L("This computer", "Этот компьютер")))
+        .child(div().truncate().text_size(fontSize("agents.body")).text_color(t.foreground).child(m.name ?? "This computer"))
         .child(div().truncate().font_family(mono()).text_size(10).text_color(ready ? t.dim : t.blocked).child(state)))
       .when(on, el => el.child(svg(px("check")).size(15).flex_none().text_color(t.foreground)));
   }
@@ -153,12 +153,12 @@ export default class OpenProject extends View {
     const idle = !this.busy && !this.picking;
     const choices = [{ name: null, layout: "ready" }, ...machines().filter(m => m.name)];
     const agent = this.agents.find(a => a.key === this.choice);
-    const sessionName = agent?.name ?? L("Terminal", "Терминал");
+    const sessionName = agent?.name ?? "Terminal";
     const working = text => div().font_family(mono()).text_size(10).text_color(t.dim).frames([`${text}`, `${text}.`, `${text}..`, `${text}...`], 280);
     const canOpen = idle && Boolean(this.path.trim()) && (!this.loading || this.choice === "terminal");
 
     const local = !this.on;
-    const browseLabel = this.picking ? L("Waiting…", "Жду…") : onWindows() ? L("Choose…", "Выбрать…") : L("Finder…", "Finder…");
+    const browseLabel = this.picking ? "Waiting…" : onWindows() ? "Choose…" : "Finder…";
     const folder = v_flex().gap(6)
       .child(h_flex().gap(6).items_center()
         .child(h_flex().flex_1().min_w(0).h(38).px(10).gap(8).items_center().rounded(radius(6)).border_1().border_color(t.input).bg(t.background)
@@ -174,28 +174,28 @@ export default class OpenProject extends View {
           .bg(canOpen ? t.solid : t.raised).text_color(canOpen ? t.solid_foreground : t.dim)
           .text_size(fontSize("agents.secondary")).font_weight(appearance().weights.semibold)
           .when(canOpen, el => el.cursor_pointer().hover(s => s.opacity(0.88)).on_click((_e, cx) => this.submit(cx)))
-          .child(this.busy ? L("Opening…", "Открываю…") : L("Open", "Открыть"))
+          .child(this.busy ? "Opening…" : "Open")
           .child(svg(px("go")).size(15).flex_none())))
       .child(div().text_size(11).text_color(t.dim).child(local
-        ? L(`Home folder by default. Opens with ${sessionName}; an open project is selected, not duplicated.`, `По умолчанию домашняя папка. Откроется с: ${sessionName}; уже открытый проект выберется, а не продублируется.`)
-        : L(`Home folder on ${this.on} by default. An already open project is selected, not duplicated.`, `По умолчанию домашняя папка на ${this.on}. Уже открытый проект будет выбран, а не продублирован.`)));
+        ? `Home folder by default. Opens with ${sessionName}; an open project is selected, not duplicated.`
+        : `Home folder on ${this.on} by default. An already open project is selected, not duplicated.`));
 
     return v_flex().id("open-project").track_focus(this.handle).size_full().min_h(0).bg(t.popover).text_color(t.foreground)
       .on_key_down((e, cx) => { if (e.key === "escape" && idle) { closeOverlay(p.overlay); cx.stop_propagation(); } })
       .child(h_flex().h(46).flex_none().px(20).items_center().border_b(1).border_color(t.border)
-        .child(glitchy(() => div().font_family(mono()).text_size(fontSize("files.body")).font_weight(appearance().weights.semibold), L("OPEN PROJECT", "ОТКРЫТЬ ПРОЕКТ"), t, { at: 30, length: 200 }))
+        .child(glitchy(() => div().font_family(mono()).text_size(fontSize("files.body")).font_weight(appearance().weights.semibold), "OPEN PROJECT", t, { at: 30, length: 200 }))
         .child(div().flex_1())
         .child(div().id("project-esc").cursor_pointer().on_click(() => { if (idle) closeOverlay(p.overlay); }).child(kbd(t, "Esc"))))
       .child(v_flex().id("open-project-body").flex_1().min_h(0).px(20).pt(16).pb(8).gap(10).overflow_y_scrollbar()
-        .child(stepLabel(t, "01", L("COMPUTER", "КОМПЬЮТЕР")))
+        .child(stepLabel(t, "01", "COMPUTER"))
         .child(h_flex().gap(6).flex_wrap().children(choices.map(m => this.machineTile(t, m))))
         .child(div().h(6).flex_none())
-        .child(stepLabel(t, "02", L("FIRST SESSION", "ПЕРВАЯ СЕССИЯ"), this.loading ? working(L("checking", "проверяю")) : null))
+        .child(stepLabel(t, "02", "FIRST SESSION", this.loading ? working("checking") : null))
         .child(h_flex().gap(6).flex_wrap()
-          .child(this.sessionTile(t, "terminal", null, L("Terminal", "Терминал"), L("DEFAULT", "ПО УМОЛЧАНИЮ")))
+          .child(this.sessionTile(t, "terminal", null, "Terminal", "DEFAULT"))
           .children(this.agents.map(a => this.sessionTile(t, a.key, a, a.name, (a.run?.[0] ?? a.key).split("/").pop()))))
         .child(div().h(6).flex_none())
-        .child(stepLabel(t, "03", this.on ? L("FOLDER ON THE SERVER", "ПАПКА НА СЕРВЕРЕ") : L("FOLDER", "ПАПКА")))
+        .child(stepLabel(t, "03", this.on ? "FOLDER ON THE SERVER" : "FOLDER"))
         .child(folder)
         .when(Boolean(this.error), el => el.child(h_flex().gap(8).px(10).py(7).items_center().rounded(radius(6)).bg(t.blocked + "18").border_1().border_color(t.blocked + "50")
           .child(div().size(6).flex_none().bg(t.blocked)).child(div().flex_1().min_w(0).text_size(12).text_color(t.blocked).child(this.error)))));

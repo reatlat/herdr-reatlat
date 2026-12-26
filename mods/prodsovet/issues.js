@@ -1,4 +1,4 @@
-import { appearance, fontSize, metric, radius, labelFont, style, L } from "./appearance.js";
+import { appearance, fontSize, metric, radius, labelFont, style } from "./appearance.js";
 // SPDX-License-Identifier: Apache-2.0
 // ProdAdvice for Herdr: customized interface and behavior, 2026. See NOTICE.
 // Issues panel for the focused folder's GitHub repository, through the `gh`
@@ -27,9 +27,9 @@ const key = () => { const l = location(); return JSON.stringify([l.cwd, l.on]); 
 export function ago(iso) {
   const s = (Date.now() - Date.parse(iso)) / 1000;
   if (!Number.isFinite(s)) return "";
-  if (s < 3600) return `${Math.max(1, Math.round(s / 60))}${L("m", "м")}`;
-  if (s < 86400) return `${Math.round(s / 3600)}${L("h", "ч")}`;
-  return `${Math.round(s / 86400)}${L("d", "д")}`;
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))}${"m"}`;
+  if (s < 86400) return `${Math.round(s / 3600)}${"h"}`;
+  return `${Math.round(s / 86400)}${"d"}`;
 }
 
 // The `gh issue list` arguments for a filter. Search uses GitHub's own syntax.
@@ -45,10 +45,10 @@ export const numberFromUrl = (text) => Number(/\/issues\/(\d+)/.exec(text ?? "")
 
 // A readable message for the usual gh failures.
 export function explain(error) {
-  if (/gh: command not found|executable file not found|No such file/i.test(error)) return L("Install the GitHub CLI: brew install gh", "Установи GitHub CLI: brew install gh");
-  if (/auth login|authentication/i.test(error)) return L("Log in to GitHub: gh auth login", "Войди в GitHub: gh auth login");
-  if (/no git remotes|none of the git remotes|not a git repository|^Не git/i.test(error)) return L("No GitHub repository in this folder", "В этой папке нет репозитория GitHub");
-  if (/has disabled issues/i.test(error)) return L("Issues are turned off for this repository", "В этом репозитории выключены Issues");
+  if (/gh: command not found|executable file not found|No such file/i.test(error)) return "Install the GitHub CLI: brew install gh";
+  if (/auth login|authentication/i.test(error)) return "Log in to GitHub: gh auth login";
+  if (/no git remotes|none of the git remotes|not a git repository|^Не git/i.test(error)) return "No GitHub repository in this folder";
+  if (/has disabled issues/i.test(error)) return "Issues are turned off for this repository";
   return error;
 }
 
@@ -59,13 +59,13 @@ export class Issues {
     this.list = null; this.issue = null; this.labels = []; this.repo = null; this.me = null;
     this.error = null; this.note = null; this.loading = false; this.busy = false;
     this.draftLabels = new Set(); this.draftAssign = false; this.editing = null; this.arming = null;
-    this.search = InputState.new({ placeholder: L("Search issues…", "Поиск задач…") });
+    this.search = InputState.new({ placeholder: "Search issues…" });
     this.search.on("submit", (_e, cx) => { this.filter.search = this.search.value(); this.refresh(cx); });
     this.search.on("change", (_e, cx) => { if (!this.search.value() && this.filter.search) { this.filter.search = ""; this.refresh(cx); } });
-    this.title = InputState.new({ placeholder: L("Title", "Заголовок") });
+    this.title = InputState.new({ placeholder: "Title" });
     this.title.on("submit", (_e, cx) => this.save(cx));
-    this.body = TextareaState.new({ placeholder: L("Description (Markdown)", "Описание (Markdown)"), rows: 8 });
-    this.comment = TextareaState.new({ placeholder: L("Write a comment…", "Написать комментарий…"), rows: 3 });
+    this.body = TextareaState.new({ placeholder: "Description (Markdown)", rows: 8 });
+    this.comment = TextareaState.new({ placeholder: "Write a comment…", rows: 3 });
     this.refresh(cx);
     cx.timer.every(REFRESH, (cx) => { if (this.view === "list") this.refresh(cx, true); });
   }
@@ -99,7 +99,7 @@ export class Issues {
       try {
         if (!this.root) {
           const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on, timeout: 15000 });
-          if (top.code !== 0) throw new Error(L("Not a git repository", "Не git-репозиторий"));
+          if (top.code !== 0) throw new Error("Not a git repository");
           if (key() !== context) return;
           this.root = top.stdout.trim();
         }
@@ -176,7 +176,7 @@ export class Issues {
 
   save(cx) {
     const title = this.title.value().trim(), body = this.body.value();
-    if (!title) { this.note = L("A title is needed.", "Нужен заголовок."); cx.notify(); return; }
+    if (!title) { this.note = "A title is needed."; cx.notify(); return; }
     if (this.editing) {
       const s = this.issue, had = new Set((s.labels ?? []).map((l) => l.name));
       const args = ["issue", "edit", String(this.editing), "--title", title, "--body", body];
@@ -205,12 +205,12 @@ export class Issues {
     this.act(["issue", "comment", String(this.issue.number), "--body", text], cx, () => { this.comment.set_value(""); });
   }
 
-  open(url) { if (url) openExternal(url).catch((e) => notify({ title: L("Not opened", "Не открылось"), body: String(e.message ?? e), level: "error" })); }
+  open(url) { if (url) openExternal(url).catch((e) => notify({ title: "Not opened", body: String(e.message ?? e), level: "error" })); }
 
   async toAgent(s) {
     const target = (shared("files.agents") ?? {})[location().space];
-    if (!target) return notify({ title: L("No agent", "Нет агента"), body: L("Click the agent terminal once and try again", "Кликни в терминал агента один раз и попробуй снова"), level: "warning" });
-    await pasteInto(target, `Issue #${s.number} ${s.title} ${s.url} `).catch((e) => notify({ title: L("Not sent", "Не отправлено"), body: String(e.message ?? e), level: "error" }));
+    if (!target) return notify({ title: "No agent", body: "Click the agent terminal once and try again", level: "warning" });
+    await pasteInto(target, `Issue #${s.number} ${s.title} ${s.url} `).catch((e) => notify({ title: "Not sent", body: String(e.message ?? e), level: "error" }));
   }
 
   // ── drawing ──
@@ -241,7 +241,7 @@ export class Issues {
     const color = open ? t.done : s.stateReason === "NOT_PLANNED" ? t.dim : t.accent;
     return div().flex_none().h(18).px(6).flex().items_center().rounded(radius(4)).bg(color + "24")
       .text_size(fontSize("files.badge")).text_color(color)
-      .child(open ? L("open", "открыта") : s.stateReason === "NOT_PLANNED" ? L("not planned", "не планируется") : L("closed", "закрыта"));
+      .child(open ? "open" : s.stateReason === "NOT_PLANNED" ? "not planned" : "closed");
   }
 
   field(t, el, focused = false) {
@@ -262,12 +262,12 @@ export class Issues {
   listView(t) {
     const rows = [];
     rows.push(h_flex().flex_none().px(4).pb(6).gap(5).items_center().flex_wrap()
-      .child(this.pill(t, "issues-open", L("Open", "Открытые"), this.filter.state === "open", (_e, cx) => { this.filter.state = "open"; this.refresh(cx); }))
-      .child(this.pill(t, "issues-closed", L("Closed", "Закрытые"), this.filter.state === "closed", (_e, cx) => { this.filter.state = "closed"; this.refresh(cx); }))
-      .child(this.pill(t, "issues-mine", L("Mine", "Мои"), this.filter.mine, (_e, cx) => { this.filter.mine = !this.filter.mine; this.refresh(cx); })));
+      .child(this.pill(t, "issues-open", "Open", this.filter.state === "open", (_e, cx) => { this.filter.state = "open"; this.refresh(cx); }))
+      .child(this.pill(t, "issues-closed", "Closed", this.filter.state === "closed", (_e, cx) => { this.filter.state = "closed"; this.refresh(cx); }))
+      .child(this.pill(t, "issues-mine", "Mine", this.filter.mine, (_e, cx) => { this.filter.mine = !this.filter.mine; this.refresh(cx); })));
     rows.push(div().flex_none().px(4).pb(6).child(this.field(t, Input.new(this.search).h(20).text_size(12).text_color(t.foreground))));
     if (this.list && !this.list.length) rows.push(div().p(8).text_size(fontSize("files.hint")).text_color(t.dim)
-      .child(this.filter.search ? L("Nothing found.", "Ничего не найдено.") : this.filter.state === "open" ? L("No open issues. + creates one.", "Открытых задач нет. + создаёт новую.") : L("No closed issues.", "Закрытых задач нет.")));
+      .child(this.filter.search ? "Nothing found." : this.filter.state === "open" ? "No open issues. + creates one." : "No closed issues."));
     for (const [i, s] of (this.list ?? []).entries()) {
       const assignee = s.assignees?.[0]?.login;
       rows.push(v_flex().id(`issue-row-${s.number}`).flex_none().px(8).py(5).gap(3).rounded(radius(6)).cursor_pointer()
@@ -277,7 +277,7 @@ export class Issues {
           .child(div().flex_none().font_family(appearance().fonts.mono).text_size(fontSize("files.meta")).text_color(t.dim).child(`#${s.number}`))
           .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).tooltip(s.title).child(s.title))
           .child(div().id(`issue-at-${s.number}`).flex_none().px(4).text_color(t.dim).hover((h) => h.text_color(t.foreground))
-            .tooltip(L("Paste into the agent", "Вставить агенту"))
+            .tooltip("Paste into the agent")
             .on_click((_e, cx) => { cx.stop_propagation(); this.toAgent(s); }).child("@")))
         .when(Boolean(s.labels?.length || assignee), (e) => e.child(h_flex().pl(15).gap(4).items_center().min_w(0).overflow_hidden()
           .children((s.labels ?? []).slice(0, 4).map((l) => this.label(t, l, `r${i}`)))
@@ -291,7 +291,7 @@ export class Issues {
   issueView(t) {
     const s = this.issue;
     if (!s) return [];
-    if (s.loading) return [div().p(8).text_size(fontSize("files.hint")).text_color(t.dim).child(L("Loading…", "Загружаю…"))];
+    if (s.loading) return [div().p(8).text_size(fontSize("files.hint")).text_color(t.dim).child("Loading…")];
     if (s.error) return [div().p(8).text_size(fontSize("files.hint")).text_color(t.blocked).child(explain(s.error))];
     const open = s.state === "OPEN", mine = (s.assignees ?? []).some((a) => a.login === this.me);
     const action = (id, label, fn, tone) => div().id(id).h(26).px(9).flex().items_center().rounded(radius(6)).border_1()
@@ -309,18 +309,18 @@ export class Issues {
         .child(h_flex().gap(4).flex_wrap().items_center()
           .children((s.labels ?? []).map((l) => this.label(t, l, "v")))
           .when(Boolean(s.assignees?.length), (e) => e.child(div().text_size(fontSize("files.meta")).text_color(t.dim)
-            .child(L("assignee: ", "исполнитель: ") + s.assignees.map((a) => "@" + a.login).join(", ")))))
+            .child("assignee: " + s.assignees.map((a) => "@" + a.login).join(", ")))))
         .child(h_flex().gap(5).flex_wrap().items_center()
-          .child(action("issue-edit", L("Edit", "Изменить"), (_e, cx) => this.edit(cx)))
-          .when(Boolean(this.me), (e) => e.child(action("issue-assign", mine ? L("Unassign me", "Снять с себя") : L("Assign me", "Взять себе"),
+          .child(action("issue-edit", "Edit", (_e, cx) => this.edit(cx)))
+          .when(Boolean(this.me), (e) => e.child(action("issue-assign", mine ? "Unassign me" : "Assign me",
             (_e, cx) => this.act(["issue", "edit", String(s.number), mine ? "--remove-assignee" : "--add-assignee", "@me"], cx))))
           .child(open
-            ? action("issue-close", this.arming === "close" ? L("Click again to close", "Нажми ещё раз") : L("Close", "Закрыть"), (_e, cx) => {
+            ? action("issue-close", this.arming === "close" ? "Click again to close" : "Close", (_e, cx) => {
               if (this.arming !== "close") { this.arming = "close"; cx.notify(); return; }
               this.arming = null; this.act(["issue", "close", String(s.number)], cx);
             }, t.blocked)
-            : action("issue-reopen", L("Reopen", "Открыть снова"), (_e, cx) => this.act(["issue", "reopen", String(s.number)], cx), t.done))
-          .child(action("issue-agent", L("@ to agent", "@ агенту"), () => this.toAgent(s)))
+            : action("issue-reopen", "Reopen", (_e, cx) => this.act(["issue", "reopen", String(s.number)], cx), t.done))
+          .child(action("issue-agent", "@ to agent", () => this.toAgent(s)))
           .child(action("issue-web", "GitHub ↗", () => this.open(s.url)))),
     ];
     // Labels toggle in place: one click adds or removes.
@@ -329,7 +329,7 @@ export class Issues {
         .on_click((_e, cx) => this.act(["issue", "edit", String(s.number), labelNames.has(l.name) ? "--remove-label" : "--add-label", l.name], cx))
         .child(this.label(t, l, `t${i}`, labelNames.has(l.name))))));
     rows.push(v_flex().flex_none().mx(4).mb(8).p(8).rounded(radius(6)).bg(t.foreground + "08").border_1().border_color(t.border)
-      .child(s.body?.trim() ? this.text(t, s.body) : div().text_color(t.dim).child(L("No description.", "Без описания."))));
+      .child(s.body?.trim() ? this.text(t, s.body) : div().text_color(t.dim).child("No description.")));
     for (const [i, c] of (s.comments ?? []).entries()) {
       rows.push(v_flex().id(`issue-comment-${i}`).flex_none().mx(4).mb(6).p(8).gap(4).rounded(radius(6)).border_1().border_color(t.border)
         .child(div().text_size(fontSize("files.meta")).text_color(t.dim).child(`@${c.author?.login ?? "?"} · ${ago(c.createdAt)}`))
@@ -338,7 +338,7 @@ export class Issues {
     rows.push(v_flex().flex_none().mx(4).mt(2).gap(6)
       .child(this.field(t, Textarea.new(this.comment).w_full().text_size(12).text_color(t.foreground)))
       .child(h_flex().gap(6).items_center().child(div().flex_1())
-        .child(action("issue-comment", this.busy ? L("Sending…", "Отправляю…") : L("Comment", "Комментировать"), (_e, cx) => this.send(cx)))));
+        .child(action("issue-comment", this.busy ? "Sending…" : "Comment", (_e, cx) => this.send(cx)))));
     return rows;
   }
 
@@ -347,7 +347,7 @@ export class Issues {
     return [
       v_flex().flex_none().px(4).gap(8)
         .child(div().px(4).text_size(fontSize("files.meta")).text_color(t.dim)
-          .child(editing ? L(`Editing #${editing}`, `Изменение #${editing}`) : L("New issue", "Новая задача")))
+          .child(editing ? `Editing #${editing}` : "New issue"))
         .child(this.field(t, Input.new(this.title).h(22).text_size(13).text_color(t.foreground)))
         .child(this.field(t, Textarea.new(this.body).w_full().text_size(12).text_color(t.foreground)))
         .when(this.labels.length > 0, (e) => e.child(h_flex().gap(4).flex_wrap()
@@ -355,14 +355,14 @@ export class Issues {
             .on_click((_e, cx) => { this.draftLabels.has(l.name) ? this.draftLabels.delete(l.name) : this.draftLabels.add(l.name); cx.notify(); })
             .child(this.label(t, l, `f${i}`, this.draftLabels.has(l.name)))))))
         .child(h_flex().gap(6).items_center()
-          .when(Boolean(this.me), (e) => e.child(this.pill(t, "form-assign", L("Assign to me", "Назначить на меня"), this.draftAssign, (_e, cx) => { this.draftAssign = !this.draftAssign; cx.notify(); })))
+          .when(Boolean(this.me), (e) => e.child(this.pill(t, "form-assign", "Assign to me", this.draftAssign, (_e, cx) => { this.draftAssign = !this.draftAssign; cx.notify(); })))
           .child(div().flex_1())
           .child(div().id("form-cancel").h(28).px(10).flex().items_center().rounded(radius(6)).text_color(t.muted).cursor_pointer()
-            .hover((h) => h.bg(t.hover)).on_click((_e, cx) => { this.view = editing ? "issue" : "list"; this.note = null; cx.notify(); }).child(L("Cancel", "Отмена")))
+            .hover((h) => h.bg(t.hover)).on_click((_e, cx) => { this.view = editing ? "issue" : "list"; this.note = null; cx.notify(); }).child("Cancel"))
           .child(div().id("form-save").h(28).px(12).flex().items_center().rounded(radius(6)).bg(this.busy ? t.raised : t.solid)
             .text_color(this.busy ? t.dim : t.solid_foreground).font_weight(appearance().weights.semibold)
             .when(!this.busy, (e) => e.cursor_pointer().hover((h) => h.opacity(0.88)).on_click((_e, cx) => this.save(cx)))
-            .child(this.busy ? L("Saving…", "Сохраняю…") : editing ? L("Save", "Сохранить") : L("Create", "Создать")))),
+            .child(this.busy ? "Saving…" : editing ? "Save" : "Create"))),
     ];
   }
 
@@ -370,17 +370,17 @@ export class Issues {
     if (key() !== this.context && cx) this.refresh(cx, true);
     const t = theme();
     const head = (text) => div().font_weight(appearance().weights.semibold).when(Boolean(labelFont()), (el) => el.font_family(labelFont())).child(text);
-    const message = this.error ? explain(this.error) : this.loading && !this.list ? L("Loading issues…", "Загружаю задачи…") : null;
+    const message = this.error ? explain(this.error) : this.loading && !this.list ? "Loading issues…" : null;
     const back = this.view !== "list";
     const body = this.view === "issue" ? this.issueView(t) : this.view === "form" ? this.formView(t) : this.listView(t);
     return v_flex().id("issues").size_full().min_h(0).rounded(radius(10)).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(fontSize("files.body"))
       .child(h_flex().h(metric("files.toolbar")).flex_none().px(10).gap(3).items_center()
-        .when(back, (el) => el.child(this.button(t, "issues-back", "fold-right", "‹", L("Back to the list", "К списку"), (_e, cx) => { this.view = "list"; this.note = null; this.arming = null; cx.notify(); })))
-        .child(head(labelFont() ? L("ISSUES", "ЗАДАЧИ") : L("Issues", "Задачи")))
+        .when(back, (el) => el.child(this.button(t, "issues-back", "fold-right", "‹", "Back to the list", (_e, cx) => { this.view = "list"; this.note = null; this.arming = null; cx.notify(); })))
+        .child(head(labelFont() ? "ISSUES" : "Issues"))
         .child(div().flex_1().min_w(0).truncate().px(6).text_size(fontSize("files.meta")).text_color(t.dim).when(Boolean(labelFont()), (el) => el.font_family(labelFont())).child(this.repo?.nameWithOwner ?? ""))
         .when(this.loading || this.busy, (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.dim).spin(900)))
-        .child(this.button(t, "issues-refresh", "refresh", "↻", L("Refresh", "Обновить"), (_e, cx) => { this.refresh(cx); if (this.view === "issue" && this.issue?.number) this.show(this.issue.number, cx); }))
-        .when(Boolean(this.repo), (el) => el.child(this.button(t, "issues-new", "plus", "+", L("New issue", "Новая задача"), (_e, cx) => this.newIssue(cx)))))
+        .child(this.button(t, "issues-refresh", "refresh", "↻", "Refresh", (_e, cx) => { this.refresh(cx); if (this.view === "issue" && this.issue?.number) this.show(this.issue.number, cx); }))
+        .when(Boolean(this.repo), (el) => el.child(this.button(t, "issues-new", "plus", "+", "New issue", (_e, cx) => this.newIssue(cx)))))
       .child(v_flex().id("issues-list").flex_1().min_h(0).overflow_y_scrollbar().p(6).gap(1)
         .when(Boolean(message), (el) => el.child(div().p(8).text_size(fontSize("files.hint")).text_color(this.error ? t.blocked : t.dim).child(message)))
         .when(Boolean(this.note), (el) => el.child(div().mx(4).mb(6).px(8).py(6).rounded(radius(6)).bg(t.blocked + "18").text_size(fontSize("files.meta")).text_color(t.blocked).child(this.note)))

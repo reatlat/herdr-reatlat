@@ -29,7 +29,7 @@ def hc_command():
                       Path.home() / ".cargo/bin/hc.exe", Path.home() / ".cargo/bin/herdr-core.exe"):
         if candidate.is_file():
             return str(candidate)
-    raise ValueError("Не найден herdr-core (hc). Откройте Herdr: он установит его сам.")
+    raise ValueError("herdr-core (hc) was not found. Open Herdr to install it.")
 
 
 def same_folder(a, b):
@@ -107,7 +107,7 @@ def claude_session(root, pid, parents=None):
 def get_terminal(address):
     result = subprocess.run([hc_command(), "get", address], capture_output=True, text=True, encoding="utf-8", timeout=8)
     if result.returncode:
-        raise ValueError("Не удалось прочитать текущий терминал Herdr.")
+        raise ValueError("Could not read the current Herdr terminal.")
     return json.loads(result.stdout)
 
 
@@ -119,32 +119,32 @@ def codex_id(title):
     # Codex shortens each title item. Resolve only a long UUID prefix, uniquely.
     match = re.fullmatch(r"([0-9a-fA-F-]{20,35})(?:\.\.\.|…)", first)
     if not match:
-        raise ValueError(f"В этой сессии Codex один раз выполните:\n/title thread-id thread-name project-name\nЗатем снова нажмите {SHORTCUT}. Настройка заголовка нужна и для новых запусков.")
+        raise ValueError(f"In this Codex session, run:\n/title thread-id thread-name project-name\nThen press {SHORTCUT} again. New sessions also need this title format.")
     prefix = match.group(1).lower()
     if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f-]+", prefix):
-        raise ValueError("Заголовок Codex не содержит корректный ID диалога.")
+        raise ValueError("The Codex title does not contain a valid thread ID.")
     root = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     databases = [p for p in root.glob("state_*.sqlite") if re.fullmatch(r"state_\d+\.sqlite", p.name)]
     if not databases:
-        raise ValueError("Не найдена локальная база сессий Codex.")
+        raise ValueError("The local Codex session database was not found.")
     db = max(databases, key=lambda p: int(p.stem.split("_")[-1]))
     with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True, timeout=3) as connection:
         rows = connection.execute("SELECT id FROM threads WHERE id LIKE ? LIMIT 2", (prefix + "%",)).fetchall()
     if len(rows) != 1:
-        raise ValueError("ID в заголовке не определяет единственный диалог Codex. Форк не создан.")
+        raise ValueError("The title ID did not resolve to a single Codex thread. No fork was created.")
     return rows[0][0]
 
 
 def resolve(terminal, claude_home=None):
     if terminal.get("state") != "live":
-        raise ValueError("Исходный терминал уже закрыт.")
+        raise ValueError("The source terminal is already closed.")
     fg = terminal.get("foreground") or {}
     status = terminal.get("status") or {}
     app = status.get("app", "") if isinstance(status, dict) else ""
     executable = Path(fg.get("name", "")).name.lower()
     cwd = fg.get("cwd")
     if not cwd or not fg.get("pid"):
-        raise ValueError("Сначала выберите терминал с Codex или Claude Code.")
+        raise ValueError("Select a terminal running Codex or Claude Code first.")
 
     if app == "codex" and executable in CODEX_PROGRAMS:
         # thread-id must be the FIRST title item. No history/title matching.
@@ -156,16 +156,16 @@ def resolve(terminal, claude_home=None):
         try:
             session = claude_session(root, fg["pid"])
         except (OSError, ValueError):
-            raise ValueError("Claude Code не предоставил ID текущей сессии. Обновите Claude Code и откройте сессию заново.")
+            raise ValueError("Claude Code did not report a session ID. Update Claude Code and reopen the session.")
         sid = session.get("sessionId", "")
         if session.get("pid") != fg["pid"] or not re.fullmatch(UUID, sid):
-            raise ValueError("Не удалось подтвердить ID сессии Claude Code.")
+            raise ValueError("Could not verify the Claude Code session ID.")
         if session.get("cwd") and not same_folder(session["cwd"], cwd):
-            raise ValueError("Папка Claude Code изменилась. Повторите после завершения текущего действия.")
+            raise ValueError("The Claude Code folder changed. Try again after the current action finishes.")
         argv = ["claude", "--resume", sid, "--fork-session"]
         agent = "Claude"
     else:
-        raise ValueError("Выберите панель, в которой сейчас открыт Codex или Claude Code.")
+        raise ValueError("Select a pane running Codex or Claude Code.")
     return {"agent": agent, "session": sid, "argv": argv, "cwd": cwd, "pid": fg["pid"]}
 
 
@@ -178,7 +178,7 @@ def main():
     after = get_terminal(address)
     again = resolve(after)
     if (again["pid"], again["session"], again["cwd"]) != (plan["pid"], plan["session"], plan["cwd"]):
-        raise ValueError("Сессия переключилась во время проверки. Нажмите хоткей ещё раз.")
+        raise ValueError("The session changed during verification. Press the shortcut again.")
     print(json.dumps(plan, ensure_ascii=False))
 
 

@@ -1,4 +1,4 @@
-import { appearance, fontSize, metric, radius, style, labelFont, L } from "./appearance.js";
+import { appearance, fontSize, metric, radius, style, labelFont } from "./appearance.js";
 // SPDX-License-Identifier: Apache-2.0
 // ProdAdvice for Herdr: customized interface and behavior, 2026. See NOTICE.
 // Personal file explorer; roots are stable per workspace.
@@ -44,7 +44,7 @@ export default class Files extends View {
     this.h = cx.focus_handle(); this.scroll = ScrollHandle.new();
     this.entries = new Map(); this.folders = new Set(); this.pending = new Set(); this.saved = new Map(); this.marks = {};
     this.sel = null; this.flat = []; this.revision = shared("files.revision");
-    this.filter = InputState.new({ placeholder: L("Filter tree…", "Фильтр дерева…") });
+    this.filter = InputState.new({ placeholder: "Filter tree…" });
     this.filter.on("change", (_e, cx) => { this.query = this.filter.value().toLowerCase(); cx.notify(); });
     this.filter.on("focus", () => { this.filterFocused = true; });
     this.filter.on("blur", () => { this.filterFocused = false; });
@@ -83,7 +83,7 @@ export default class Files extends View {
   async insert(path, cx) {
     const f = focused(), s = spaces().find(s => s.active), tabs = new Set(s?.tabs.map(t => t.id));
     const term = (shared("files.agents") ?? {})[s?.id] || panes().find(p => tabs.has(p.tab) && p.terminal)?.terminal;
-    if (!term) return notify({ title: L("No terminal", "Нет терминала"), body: L("Open a terminal in this space", "Откройте терминал в этом пространстве"), level: "warning" });
+    if (!term) return notify({ title: "No terminal", body: "Open a terminal in this space", level: "warning" });
     const abs = join(this.root, path), text = (/\s/.test(abs) ? `"${abs}"` : `@${abs}`) + " ";
     await pasteInto(term, text);
   }
@@ -204,14 +204,14 @@ export default class Files extends View {
     const selectedFolder = this.flat.find(e => e.path === this.sel && e.dir);
     return v_flex().id("files").track_focus(this.h).on_key_down((e, cx) => this.key(e, cx)).size_full().min_h(0).rounded(radius(10)).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(fontSize("files.body"))
       .child(h_flex().h(metric("files.toolbar")).flex_none().px(10).gap(3).items_center()
-        .child(div().flex_1().font_weight(appearance().weights.semibold).when(Boolean(labelFont()), el => el.font_family(labelFont())).child(labelFont() ? L("FILES", "ФАЙЛЫ") : L("Files", "Файлы")))
+        .child(div().flex_1().font_weight(appearance().weights.semibold).when(Boolean(labelFont()), el => el.font_family(labelFont())).child(labelFont() ? "FILES" : "Files"))
         .child(button("files-up", pxIcon("up", "↑"), (_e, cx) => this.navigate("up", cx), Boolean(this.root && parent(this.root) !== this.root)))
         .child(button("files-down", pxIcon("down", "↓"), (_e, cx) => this.navigate("down", cx), Boolean(selectedFolder)))
         .child(button("files-add", pxIcon("plus", "+"), () => this.dialog("create-file")))
         .child(button("files-search", pxIcon("search", "⌕"), () => run("mod.open", { name: "find" })))
         .child(button("files-more", pxIcon("more", "⋯"), () => this.menu())))
       .child(div().id("files-path").h(metric("files.path")).flex_none().px(12).truncate().when(Boolean(labelFont()), el => el.font_family(labelFont())).text_size(fontSize("files.meta")).text_color(t.dim).tooltip(this.root ?? "").cursor_pointer()
-        .on_click(() => this.dialog("goto")).child((this.on ? this.on + ":" : "") + (this.root ?? L("No folder", "Нет папки"))))
+        .on_click(() => this.dialog("goto")).child((this.on ? this.on + ":" : "") + (this.root ?? "No folder")))
       .child(div().mx(8).mb(5).h(metric("files.filter")).flex_none().child(Input.new(this.filter).w_full().h_full().px(7).rounded(radius(5)).border_1().border_color(t.input).bg(t.background).text_size(fontSize("files.hint"))))
       .child(v_flex().id("files-tree").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.scroll).p(6)
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.sel = null; this.menu(); })
@@ -228,8 +228,8 @@ export default class Files extends View {
             .child(div().flex_1().min_w(0).truncate().tooltip(e.path).child(this.query ? e.path : e.name))
             .when(Boolean(mark), el => el.child(div().text_size(fontSize("files.badge")).text_color(mark === "A" ? t.ansi2 : t.blocked).child(mark)));
         }))
-        .when(Boolean(this.error) || !this.flat.length, el => el.child(div().p(8).text_size(fontSize("files.hint")).text_color(t.dim).child(this.error || (this.loading ? L("Loading…", "Загрузка…") : this.query ? L("No matches in the expanded tree", "Нет совпадений в раскрытом дереве") : L("Empty folder", "Папка пуста"))))))
-      .when(this.limited, el => el.child(div().p(6).text_size(fontSize("files.badge")).text_color(t.dim).child(L(`Limit: 500 per folder / 5000 total. Search: ${shortcut("⌘⇧O", "Ctrl+Shift+S")}`, `Лимит: 500 в папке / 5000 всего. Поиск: ${shortcut("⌘⇧O", "Ctrl+Shift+S")}`))))
-      .when(Boolean(shared("files.clipboard")), el => el.child(div().px(10).py(5).truncate().text_size(fontSize("files.meta")).text_color(t.dim).child(`${shared("files.clipboard")?.cut ? L("Cut", "Вырезано") : L("Copied", "Скопировано")}: ${basename(shared("files.clipboard")?.path)}`)));
+        .when(Boolean(this.error) || !this.flat.length, el => el.child(div().p(8).text_size(fontSize("files.hint")).text_color(t.dim).child(this.error || (this.loading ? "Loading…" : this.query ? "No matches in the expanded tree" : "Empty folder")))))
+      .when(this.limited, el => el.child(div().p(6).text_size(fontSize("files.badge")).text_color(t.dim).child(`Limit: 500 per folder / 5000 total. Search: ${shortcut("⌘⇧O", "Ctrl+Shift+S")}`)))
+      .when(Boolean(shared("files.clipboard")), el => el.child(div().px(10).py(5).truncate().text_size(fontSize("files.meta")).text_color(t.dim).child(`${shared("files.clipboard")?.cut ? "Cut" : "Copied"}: ${basename(shared("files.clipboard")?.path)}`)));
   }
 }

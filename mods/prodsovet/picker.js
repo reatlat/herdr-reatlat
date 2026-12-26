@@ -1,9 +1,9 @@
-import { appearance, fontSize, labelFont, L } from "./appearance.js";
+import { appearance, fontSize, labelFont } from "./appearance.js";
 // SPDX-License-Identifier: Apache-2.0
 // ProdAdvice for Herdr: customized interface and behavior, 2026. See NOTICE.
 // Derived from Herdr App's stock "picker" mod (Apache-2.0): agency styling
 // (square space tiles in the dashboard colors, pixel icons, tinted selection,
-// mono labels) and EN/RU strings. Opened by prodsovet.picker (Cmd+P in PA-Advanced).
+// and mono labels). Opened by prodsovet.picker (Cmd+P in PA-Advanced).
 //
 // Go to a tab. Drops from the Terminals layout's space chip (popup, at: "top"). Spaces with
 // something that needs you come first, quiet spaces (no agent running)
@@ -21,7 +21,7 @@ import { agents, spaces, terminals, run, hc, theme, settings, props, closeOverla
 export class Picker {
   init(_props, cx) {
     this.filter = "";
-    this.input = InputState.new({ placeholder: L("Go to a tab, space or agent…", "Перейти к вкладке, пространству или агенту…") });
+    this.input = InputState.new({ placeholder: "Go to a tab, space or agent…" });
     this.input.on("change", (_e, cx) => {
       this.filter = this.input.value();
       this.at = this.filter ? Math.max(0, this.rows().filter(r => r.kind !== "head").findIndex(r => r.kind === "ctx")) : 0;
@@ -169,11 +169,11 @@ export class Picker {
           .when(r === sel, (el) => el.bg(t.hover).text_color(t.foreground))
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
           .on_click((_e, cx) => this.go(r, cx))
-          .child(`${L(`earlier: ${r.count} quiet space${r.count > 1 ? "s" : ""}`, `раньше: тихих пространств ${r.count}`)} ${this.showEarlier ? "▴" : "▾"}`);
+          .child(`${`earlier: ${r.count} quiet space${r.count > 1 ? "s" : ""}`} ${this.showEarlier ? "▴" : "▾"}`);
       }
       const on = r === sel;
       if (r.kind === "new" || r.kind === "space") {
-        const label = r.kind === "new" ? L("new tab", "новая вкладка") : r.machine ? L(`new space on ${r.machine}`, `новое пространство на ${r.machine}`) : L("new space", "новое пространство");
+        const label = r.kind === "new" ? "new tab" : r.machine ? `new space on ${r.machine}` : "new space";
         return h_flex()
           .id(r.kind === "new" ? "pk-new" : `pk-space-${r.machine ?? "here"}`)
           .mx(4)
@@ -205,8 +205,8 @@ export class Picker {
         .on_click(() => this.go(r))
         .child(this.glyph(t, r.ctx.status, r.google))
         .child(div().flex_1().truncate().text_color(t.foreground).when(here, (d) => d.font_semibold()).child(r.ctx.name))
-        .when(r.ctx.status === "blocked", (el) => el.child(div().text_size(11).text_color(t.blocked).child(L("needs you", "ждёт тебя"))))
-        .when(r.ctx.status === "done", (el) => el.child(div().text_size(11).text_color(t.done).child(L("finished", "готово"))))
+        .when(r.ctx.status === "blocked", (el) => el.child(div().text_size(11).text_color(t.blocked).child("needs you")))
+        .when(r.ctx.status === "done", (el) => el.child(div().text_size(11).text_color(t.done).child("finished")))
         .child(div().text_size(11).text_color(t.dim).child(who + (r.team ? `  +${r.team}` : "")));
     };
 
@@ -233,7 +233,7 @@ export class Picker {
         cx.stop_propagation();
         cx.notify();
       })
-      .child(h_flex().items_center().child(div().flex_1().text_size(fontSize("files.body")).font_semibold().font_family(labelFont() ?? appearance().fonts.mono).text_color(t.foreground).child(L("GO TO", "ПЕРЕЙТИ"))).child(div().id("picker-esc").px(6).py(2).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child("Esc")))
+      .child(h_flex().items_center().child(div().flex_1().text_size(fontSize("files.body")).font_semibold().font_family(labelFont() ?? appearance().fonts.mono).text_color(t.foreground).child("GO TO")).child(div().id("picker-esc").px(6).py(2).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child("Esc")))
       .child(
         h_flex().h(36).flex_none().px(10).gap(8).items_center().border_1().border_color(t.accent).bg(t.background)
           .child(svg(px("search")).size(15).text_color(t.dim))

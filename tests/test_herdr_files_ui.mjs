@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {spawnSync} from 'node:child_process';
 const app=fileURLToPath(new URL('..',import.meta.url)).replace(/\/$/,''), root=fs.mkdtempSync(path.join(os.tmpdir(),'herdr-files-ui-test-'));
-const shared=new Map([['ui.lang','ru']]), storage=new Map(), calls=[]; // assertions read the Russian strings
+const shared=new Map(), storage=new Map(), calls=[];
 let props={}, focus={space:'test',tab:'terminal',terminal:'t1'}, space={id:'test',active:true,folder:root,machine:null,tabs:[{id:'terminal',name:'Terminal'},{id:'file',name:'sample.md'}]};
 const extraSpaces=[], watches=[], reads=[];
 let appIconCode=3; // no app found unless a test says otherwise
@@ -57,11 +57,11 @@ async function test(name,fn){await fn();console.log(`ok ${++n} - ${name}`)}
 async function dialog(action,file,dir,name){props={overlay:'dialog',target:{action,path:file,dir,on:null,space:'test'}};const cx=newCx(), d=new ui.namespace.FileDialog();d.init({},cx);if(name!==undefined)d.input.set_value(name);d.submit(cx);await Promise.all(cx.tasks);d.render(cx);return d;}
 try {
   await test('create-file dialog creates file and opens it in the originating space',async()=>{const d=await dialog('create-file',root,true,'sample.md');assert.ok(!d.error);assert.ok(fs.existsSync(root+'/sample.md'));const call=calls.find(c=>c.name==='tab.new');assert.equal(call.args.space,'test');assert.equal(call.args.folder,root)});
-  await test('name collision stays in dialog without touching original',async()=>{fs.writeFileSync(root+'/sample.md','keep');calls.length=0;const d=await dialog('create-file',root,true,'sample.md');assert.match(d.error,/существует/);assert.equal(fs.readFileSync(root+'/sample.md','utf8'),'keep');assert.ok(!calls.some(c=>c.close));});
+  await test('name collision stays in dialog without touching original',async()=>{fs.writeFileSync(root+'/sample.md','keep');calls.length=0;const d=await dialog('create-file',root,true,'sample.md');assert.match(d.error,/already exists/);assert.equal(fs.readFileSync(root+'/sample.md','utf8'),'keep');assert.ok(!calls.some(c=>c.close));});
   await test('folder creation dialog creates the destination',async()=>{const d=await dialog('create-folder',root,true,'folder');assert.ok(!d.error);assert.ok(fs.statSync(root+'/folder').isDirectory());});
   let editor;
   await test('legacy file tab reload ignores remembered terminal id',async()=>{props={file:root+'/sample.md',on:null};storage.set('tab','terminal');shared.set('file-tab.open',{[props.file]:'terminal'});const cx=newCx();editor=new ft.namespace.default();editor.init({},cx);await cx.tasks[0];assert.equal(editor.tab,'file');assert.equal(editor.space,'test');assert.equal(editor.code.value(),'keep');});
-  await test('dirty editor blocks rename and keeps unsaved text',async()=>{editor.code.set_value('unsaved');editor.snapshot();const d=await dialog('rename',root+'/sample.md',false,'renamed.md');assert.match(d.error,/Сначала сохраните/);assert.ok(fs.existsSync(root+'/sample.md'));assert.equal(editor.code.value(),'unsaved');});
+  await test('dirty editor blocks rename and keeps unsaved text',async()=>{editor.code.set_value('unsaved');editor.snapshot();const d=await dialog('rename',root+'/sample.md',false,'renamed.md');assert.match(d.error,/Save the open file first/);assert.ok(fs.existsSync(root+'/sample.md'));assert.equal(editor.code.value(),'unsaved');});
   await test('saving then renaming updates the existing editor path',async()=>{await editor.save(newCx());const d=await dialog('rename',root+'/sample.md',false,'renamed.md');assert.ok(!d.error);editor.syncDocument();assert.equal(editor.file,path.join(root,'renamed.md'));editor.code.set_value('after rename');await editor.save(newCx());assert.equal(fs.readFileSync(root+'/renamed.md','utf8'),'after rename');assert.ok(!fs.existsSync(root+'/sample.md'));});
   await test('cut/paste moves file and updates open document',async()=>{api.clipboard({path:root+'/renamed.md',on:null},true);const d=await dialog('paste',root+'/folder',true,'moved.md');assert.ok(!d.error);editor.syncDocument();assert.equal(editor.file,path.join(root,'folder','moved.md'));assert.equal(shared.get('files.clipboard'),null);});
   await test('duplicate dialog preserves original',async()=>{const d=await dialog('duplicate',root+'/folder/moved.md',false);assert.ok(!d.error);assert.equal(fs.readFileSync(root+'/folder/moved copy.md','utf8'),'after rename');});

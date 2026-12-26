@@ -1,4 +1,4 @@
-import { style, agentAccent, appearance, L } from "./appearance.js";
+import { style, agentAccent, appearance } from "./appearance.js";
 // SPDX-License-Identifier: Apache-2.0
 // ProdAdvice for Herdr: customized interface and behavior, 2026. See NOTICE.
 // Agency-page decoration (profiles with style.agency): agent colors, tinted
@@ -49,7 +49,7 @@ export function watchBackground() {
     if (looking) continue;
     const name = t.labels?.where || t.name || t.program?.name || t.address;
     if (settings()?.sounds?.enabled !== false) playSound("done");
-    notify({ title: L(`${name} finished`, `${name}: готово`), body: L("Background work is still running.", "Фоновые задачи ещё идут."),
+    notify({ title: `${name} finished`, body: "Background work is still running.",
       level: "success", action: { name: "agent.focus", args: { terminal: t.address } } });
   }
   if (JSON.stringify(next) !== JSON.stringify(old)) setShared(BACKGROUND_TURNS, next);

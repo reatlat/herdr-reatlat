@@ -1,8 +1,8 @@
 import { stored } from "./storage.js";
-import { appearance, fontSize, metric, radius, style, labelFont, brandFont, L, lang, advanced } from "./appearance.js";
+import { appearance, fontSize, metric, radius, style, labelFont, brandFont, advanced } from "./appearance.js";
 // SPDX-License-Identifier: Apache-2.0
 // ProdAdvice for Herdr: customized interface and behavior, 2026. See NOTICE.
-// ПродСовет: custom workspace features with the standard Herdr styling.
+// ProdAdvice: custom workspace features with the standard Herdr styling.
 // One mod, several roles (props.role): brand, agents, pane, status.
 
 import { View, div, svg, image } from "gpui-kit";
@@ -144,14 +144,14 @@ class PaneHead {
 }
 
 // Status bar: machine, branch, crew counts, and Claude/Codex/Antigravity limits.
-const DAYS = () => (lang() === "ru" ? ["ВС", "ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ"] : ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]);
+const DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 function resetIn(sec) {
   if (!sec) return "";
   const left = sec * 1000 - Date.now();
   if (left <= 0) return "";
-  if (left < 3600e3) return `↻${Math.ceil(left / 60e3)}${L("M", "М")}`;
-  if (left < 24 * 3600e3) return `↻${Math.round(left / 3600e3)}${L("H", "Ч")}`;
-  return `↻${DAYS()[new Date(sec * 1000).getDay()]}`;
+  if (left < 3600e3) return `↻${Math.ceil(left / 60e3)}${"M"}`;
+  if (left < 24 * 3600e3) return `↻${Math.round(left / 3600e3)}${"H"}`;
+  return `↻${DAYS[new Date(sec * 1000).getDay()]}`;
 }
 // Activity: whether agents worked, per 2-minute bucket, for the last hour.
 const BUCKET = 120000, BUCKETS = 30;
@@ -216,24 +216,15 @@ class Status {
       const color = used >= 80 ? t.blocked : used >= 50 ? t.foreground : t.muted;
       if (agency()) {
         parts.push(h_flex().flex_none().gap(4).items_center()
-          .child(div().text_color(t.dim).child(key === "5h" ? L("5H", "5Ч") : L("7D", "7Д")))
+          .child(div().text_color(t.dim).child(key === "5h" ? "5H" : "7D"))
           .child(this.bar(t, used, w.resets, key))
           .child(div().text_color(color).child(`${used}% ${resetIn(w.resets)}`.trim())));
         continue;
       }
-      parts.push(div().flex_none().text_color(color).child(`${key === "5h" ? L("5H", "5Ч") : L("7D", "7Д")} ${used}% ${resetIn(w.resets)}`.trim()));
+      parts.push(div().flex_none().text_color(color).child(`${key === "5h" ? "5H" : "7D"} ${used}% ${resetIn(w.resets)}`.trim()));
     }
     if (!parts.length) return div().flex_none().text_color(t.dim).when(Boolean(tip), el => el.tooltip(tip)).child(`${label} -`);
     return h_flex().flex_none().gap(5).items_center().child(div().text_color(t.dim).when(Boolean(tip), el => el.tooltip(tip)).child(label)).children(parts);
-  }
-  // EN / RU: the whole ProdAdvice interface follows shared("ui.lang").
-  language(t) {
-    const option = (code) => div().id(`lang-${code}`).flex_none().px(3).cursor_pointer()
-      .when(lang() === code, (el) => el.bg(t.foreground).text_color(t.background))
-      .when(lang() !== code, (el) => el.text_color(t.dim).hover((s) => s.text_color(t.foreground)))
-      .on_click(() => setShared("ui.lang", code))
-      .child(code.toUpperCase());
-    return h_flex().flex_none().gap(2).items_center().child(option("en")).child(option("ru"));
   }
   hint() {
     const mac = window()?.platform === "macos";
@@ -241,7 +232,7 @@ class Status {
     const b = keys().find((k) => k.section === "global" && k.action === "app.palette");
     const parts = b && b.keys.endsWith("--") ? [...b.keys.slice(0, -2).split("-"), "-"] : b?.keys.split("-");
     const key = parts && parts.map((x) => mod[x.toLowerCase()] ?? x.toUpperCase()).join("");
-    return key ? `${key}  ${L("COMMANDS", "КОМАНДЫ")}` : L("COMMANDS", "КОМАНДЫ");
+    return key ? `${key}  ${"COMMANDS"}` : "COMMANDS";
   }
   // Reconcile only on focus/theme/status changes; no redraw timer.
   syncFrame() {
@@ -266,17 +257,16 @@ class Status {
       .text_size(fontSize("status.body")).text_color(t.muted)
       .child(cell(space?.machine ? space.machine.toUpperCase() : thisComputer()))
       .when(Boolean(space?.branch), (el) => el.child(cell(`⎇ ${space.branch}`)))
-      .child(cell(`${L("AGENTS", "АГЕНТЫ")} ${c.total}`))
-      .when(c.working > 0, (el) => el.child(cell(`${L("WORKING", "РАБОТАЮТ")} ${c.working}`, t.working)))
+      .child(cell(`${"AGENTS"} ${c.total}`))
+      .when(c.working > 0, (el) => el.child(cell(`${"WORKING"} ${c.working}`, t.working)))
       .when(agency(), (el) => el.child(h_flex().flex_none().gap(5).items_center()
-        .child(cell(L("1H", "ЧАС"), t.dim)).child(cell(`${this.busyMinutes()}${L("m", "м")}`, c.working > 0 ? t.working : t.muted))))
-      .when(c.blocked > 0, (el) => el.child(cell(`! ${L("WAITING", "ЖДУТ")} ${c.blocked}`, t.blocked).loop("opacity", { from: 0.35, to: 1, period: 800 })))
-      .when(c.done > 0, (el) => el.child(cell(`✓ ${L("DONE", "ГОТОВО")} ${c.done}`, t.done)))
+        .child(cell("1H", t.dim)).child(cell(`${this.busyMinutes()}${"m"}`, c.working > 0 ? t.working : t.muted))))
+      .when(c.blocked > 0, (el) => el.child(cell(`! ${"WAITING"} ${c.blocked}`, t.blocked).loop("opacity", { from: 0.35, to: 1, period: 800 })))
+      .when(c.done > 0, (el) => el.child(cell(`✓ ${"DONE"} ${c.done}`, t.done)))
       .when(Boolean(this.limits?.claude), el => el.child(this.limit(t, "CLAUDE", this.limits.claude)))
       .when(Boolean(this.limits?.codex), el => el.child(this.limit(t, "CODEX", this.limits.codex)))
       .when(Boolean(this.limits?.antigravity), el => el.child(this.limit(t, "AGY", this.limits.antigravity, "Antigravity")))
       .child(div().flex_1().min_w(0))
-      .child(this.language(t))
       .child(div().id("palette").flex_none().text_color(t.dim).hover((s) => s.text_color(t.foreground))
         .on_click(() => run("app.palette")).child(this.hint()));
   }

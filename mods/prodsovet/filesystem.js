@@ -1,7 +1,7 @@
 // Generated from mods/my-files/filesystem.js; keep copies identical.
 // Shared workspace context and disk operations for the personal Herdr mods.
 import { spaces, panes, focused, home, shared, setShared, exec, appHome, run, openOverlay, window, settings } from "herdr";
-import { L, style } from "./appearance.js";
+import { style } from "./appearance.js";
 
 // ── Platform ──
 // macOS keeps its own programs (pbcopy, open, trash). On Windows the same
@@ -11,7 +11,7 @@ export const onWindows = (on = null) => !on && window()?.platform === "windows";
 export const onMac = (on = null) => !on && window()?.platform === "macos";
 // A shortcut as people read it on this platform: shortcut("⌘⇧O", "Ctrl+Shift+S").
 export const shortcut = (mac, pc) => onMac() ? mac : pc;
-export const thisComputer = () => onWindows() ? L("THIS PC", "ЭТОТ ПК") : L("THIS MAC", "ЭТОТ MAC");
+export const thisComputer = () => onWindows() ? "THIS PC" : "THIS MAC";
 
 // ── Paths ──
 // Unix paths use "/". A Windows path (C:\x, \\server\share\x) may use either
@@ -71,14 +71,14 @@ export async function python(args, options = {}) {
       const r = await exec(candidate[0], [...candidate.slice(1), "-c", "import sys; print(sys.version_info[0])"], { timeout: 15000 }).catch(() => null);
       if (r?.code === 0 && r.stdout.trim() === "3") { windowsPython = [...candidate, "-X", "utf8"]; break; }
     }
-    if (!windowsPython) throw new Error(L("Python 3 is required: install it from python.org", "Нужен Python 3: установите его с python.org"));
+    if (!windowsPython) throw new Error("Python 3 is required: install it from python.org");
   }
   return exec(windowsPython[0], [...windowsPython.slice(1), ...args], options);
 }
 async function system(request) {
   const r = await python([`${appHome()}/mods/my-files/system.py`, JSON.stringify(request)], { timeout: 30000 });
   let value;
-  try { value = JSON.parse(r.stdout); } catch { throw new Error(r.stderr || L("The system action failed", "Системное действие не выполнено")); }
+  try { value = JSON.parse(r.stdout); } catch { throw new Error(r.stderr || "The system action failed"); }
   if (r.code || value.error) throw new Error(value.error || r.stderr);
   return value;
 }
@@ -111,8 +111,8 @@ export async function openExternal(target) {
   const r = await exec("open", [target]);
   if (r.code) throw new Error(r.stderr);
 }
-export const revealLabel = () => onWindows() ? L("Show in Explorer", "Показать в Проводнике") : L("Reveal in Finder", "Показать в Finder");
-export const trashLabel = () => onWindows() ? L("Delete to Recycle Bin…", "В корзину…") : L("Move to Trash…", "В корзину…");
+export const revealLabel = () => onWindows() ? "Show in Explorer" : "Reveal in Finder";
+export const trashLabel = () => onWindows() ? "Delete to Recycle Bin…" : "Move to Trash…";
 
 export const fileKey = (file, on = null, space = "") => JSON.stringify([on, space, file]);
 export function workspace(id) {
@@ -193,7 +193,7 @@ export function showDialog(target, action) {
 export async function localOperation(request) {
   const result = await python([`${appHome()}/mods/my-files/file-ops.py`, JSON.stringify(request)], { timeout: 600000 });
   let value;
-  try { value = JSON.parse(result.stdout); } catch { throw new Error(result.stderr || L("The operation failed", "Не удалось выполнить операцию")); }
+  try { value = JSON.parse(result.stdout); } catch { throw new Error(result.stderr || "The operation failed"); }
   if (result.code || value.error) throw new Error(value.error || result.stderr);
   return value;
 }
@@ -203,18 +203,18 @@ export function activeDocuments() {
 }
 export function assertClean(path, on = null) {
   const dirty = Object.values(activeDocuments()).find(d => d.on === on && within(d.file, path) && (d.dirty || d.saving));
-  if (dirty) throw new Error(L(`Save the open file first: ${basename(dirty.file)}`, `Сначала сохраните открытый файл: ${basename(dirty.file)}`));
+  if (dirty) throw new Error(`Save the open file first: ${basename(dirty.file)}`);
 }
 export function isLocked(file) {
   const l = shared("files.operation");
   return Boolean(l && Date.now() - l.at < 610000 && within(file, l.path));
 }
 export async function operation(target, name) {
-  if (target.on) throw new Error(L("File changes work only on this computer for now", "Изменение файлов пока доступно только на этом компьютере"));
-  if (!onMac() && !onWindows()) throw new Error(L("These operations are set up for macOS and Windows", "Эти операции настроены для macOS и Windows"));
+  if (target.on) throw new Error("File changes work only on this computer for now");
+  if (!onMac() && !onWindows()) throw new Error("These operations are set up for macOS and Windows");
   const action = target.action, destructive = ["rename", "move", "trash"].includes(action);
   const existing = shared("files.operation");
-  if (existing && Date.now() - existing.at < 610000) throw new Error(L("Wait for the previous operation to finish", "Дождитесь завершения предыдущей операции"));
+  if (existing && Date.now() - existing.at < 610000) throw new Error("Wait for the previous operation to finish");
   if (destructive) assertClean(target.path);
   setShared("files.operation", { path: target.path, at: Date.now() });
   try {
@@ -246,8 +246,8 @@ export function clipboard(target, cut) {
 }
 export async function paste(target, name) {
   const source = shared("files.clipboard");
-  if (!source) throw new Error(L("Copy or cut a file first", "Сначала скопируйте или вырежьте файл"));
-  if (source.on !== target.on) throw new Error(L("Copying between machines is not supported yet", "Копирование между машинами пока не поддерживается"));
+  if (!source) throw new Error("Copy or cut a file first");
+  if (source.on !== target.on) throw new Error("Copying between machines is not supported yet");
   const result = await operation({ ...source, action: source.cut ? "move" : "copy", destination: target.dir ? target.path : parent(target.path) }, name);
   if (source.cut) setShared("files.clipboard", null);
   return result;

@@ -1,4 +1,4 @@
-import { appearance, fontSize, metric, radius, labelFont, style, L } from "./appearance.js";
+import { appearance, fontSize, metric, radius, labelFont, style } from "./appearance.js";
 // SPDX-License-Identifier: Apache-2.0
 // ProdAdvice for Herdr: customized interface and behavior, 2026. See NOTICE.
 // GitHub panel for the focused folder's repository, read with the `gh` CLI:
@@ -26,9 +26,9 @@ const key = () => { const l = location(); return JSON.stringify([l.cwd, l.on]); 
 function ago(iso) {
   const s = (Date.now() - Date.parse(iso)) / 1000;
   if (!Number.isFinite(s)) return "";
-  if (s < 3600) return `${Math.max(1, Math.round(s / 60))}${L("m", "м")}`;
-  if (s < 86400) return `${Math.round(s / 3600)}${L("h", "ч")}`;
-  return `${Math.round(s / 86400)}${L("d", "д")}`;
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))}${"m"}`;
+  if (s < 86400) return `${Math.round(s / 3600)}${"h"}`;
+  return `${Math.round(s / 86400)}${"d"}`;
 }
 
 // A check rollup or a run, as one state: pass, fail, pending or none.
@@ -68,7 +68,7 @@ export class GitHub {
       };
       try {
         const top = await sh("git", ["rev-parse", "--show-toplevel"]);
-        if (top.code !== 0) throw new Error(L("Not a git repository", "Не git-репозиторий"));
+        if (top.code !== 0) throw new Error("Not a git repository");
         const root = top.stdout.trim();
         const [branch, counts, last] = await Promise.all([
           sh("git", ["branch", "--show-current"], root),
@@ -106,13 +106,13 @@ export class GitHub {
     });
   }
 
-  open(url) { if (url) openExternal(url).catch((e) => notify({ title: L("Not opened", "Не открылось"), body: String(e.message ?? e), level: "error" })); }
+  open(url) { if (url) openExternal(url).catch((e) => notify({ title: "Not opened", body: String(e.message ?? e), level: "error" })); }
 
   // Paste "PR #12 title <url>" into the space's agent, as the editor's "@ to agent" does.
   async toAgent(text) {
     const target = (shared("files.agents") ?? {})[location().space];
-    if (!target) return notify({ title: L("No agent", "Нет агента"), body: L("Click the agent terminal once and try again", "Кликни в терминал агента один раз и попробуй снова"), level: "warning" });
-    await pasteInto(target, text + " ").catch((e) => notify({ title: L("Not sent", "Не отправлено"), body: String(e.message ?? e), level: "error" }));
+    if (!target) return notify({ title: "No agent", body: "Click the agent terminal once and try again", level: "warning" });
+    await pasteInto(target, text + " ").catch((e) => notify({ title: "Not sent", body: String(e.message ?? e), level: "error" }));
   }
 
   mark(t, state) {
@@ -135,16 +135,16 @@ export class GitHub {
 
   pr(t, p, i) {
     const state = checks(p.statusCheckRollup);
-    const review = p.reviewDecision === "APPROVED" ? [L("approved", "одобрен"), t.done] : p.reviewDecision === "CHANGES_REQUESTED" ? [L("changes", "правки"), t.blocked] : null;
+    const review = p.reviewDecision === "APPROVED" ? ["approved", t.done] : p.reviewDecision === "CHANGES_REQUESTED" ? ["changes", t.blocked] : null;
     return h_flex().id(`gh-pr-${i}-${p.number}`).min_h(metric("files.row")).py(3).flex_none().px(8).gap(8).items_center().rounded(radius(6)).cursor_pointer()
       .hover((s) => s.bg(t.hover)).on_click(() => this.open(p.url))
       .child(this.mark(t, state))
       .child(div().flex_none().font_family(appearance().fonts.mono).text_size(fontSize("files.meta")).text_color(t.dim).child(`#${p.number}`))
       .child(div().flex_1().min_w(0).truncate().text_color(p.isDraft ? t.muted : t.foreground).tooltip(p.title).child(p.title))
       .when(Boolean(review), (e) => e.child(div().flex_none().text_size(fontSize("files.badge")).text_color(review[1]).child(review[0])))
-      .when(p.isDraft, (e) => e.child(div().flex_none().text_size(fontSize("files.badge")).text_color(t.dim).child(L("draft", "черновик"))))
+      .when(p.isDraft, (e) => e.child(div().flex_none().text_size(fontSize("files.badge")).text_color(t.dim).child("draft")))
       .child(div().id(`gh-at-${i}-${p.number}`).flex_none().px(4).text_color(t.dim).hover((s) => s.text_color(t.foreground))
-        .tooltip(L("Paste into the agent", "Вставить агенту"))
+        .tooltip("Paste into the agent")
         .on_click((_e, cx) => { cx.stop_propagation(); this.toAgent(`PR #${p.number} ${p.title} ${p.url}`); }).child("@"));
   }
 
@@ -165,22 +165,22 @@ export class GitHub {
           .child(svg(style("agency") === true ? px("branch") : "mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.muted))
           .child(div().flex_1().min_w(0).truncate().font_family(appearance().fonts.mono).text_color(t.foreground).child(d.branch))
           .when(Boolean(sync), (e) => e.child(div().flex_none().font_family(appearance().fonts.mono).text_size(fontSize("files.meta")).text_color(d.ahead ? t.working : t.blocked).child(sync)))
-          .when(d.ahead === 0 && d.behind === 0, (e) => e.child(div().flex_none().text_size(fontSize("files.meta")).text_color(t.done).child(L("in sync", "синхронно")))))
+          .when(d.ahead === 0 && d.behind === 0, (e) => e.child(div().flex_none().text_size(fontSize("files.meta")).text_color(t.done).child("in sync"))))
         .when(Boolean(d.subject), (e) => e.child(h_flex().gap(6).text_size(fontSize("files.meta")).text_color(t.dim)
           .child(div().flex_1().min_w(0).truncate().tooltip(d.subject).child(d.subject)).child(div().flex_none().child(ago(d.when))))));
-      if (d.current) rows.push(...this.section(t, "current", L("THIS BRANCH", "ЭТА ВЕТКА"), 1, [this.pr(t, d.current, "c")]));
-      else rows.push(div().px(8).pb(6).text_size(fontSize("files.meta")).text_color(t.dim).child(L("No pull request for this branch", "У этой ветки нет pull request")));
-      rows.push(...this.section(t, "review", L("REVIEW REQUESTS", "ЖДУТ РЕВЬЮ"), d.needsReview.length, d.needsReview.map((p) => this.pr(t, p, "r"))));
-      rows.push(...this.section(t, "mine", L("YOUR PRS", "ТВОИ PR"), d.createdBy.length, d.createdBy.map((p) => this.pr(t, p, "m"))));
-      rows.push(...this.section(t, "others", L("OPEN PRS", "ОТКРЫТЫЕ PR"), d.others.length, d.others.map((p) => this.pr(t, p, "o"))));
-      rows.push(...this.section(t, "runs", L("WORKFLOWS", "СБОРКИ"), d.runs.length, d.runs.map((r, i) =>
+      if (d.current) rows.push(...this.section(t, "current", "THIS BRANCH", 1, [this.pr(t, d.current, "c")]));
+      else rows.push(div().px(8).pb(6).text_size(fontSize("files.meta")).text_color(t.dim).child("No pull request for this branch"));
+      rows.push(...this.section(t, "review", "REVIEW REQUESTS", d.needsReview.length, d.needsReview.map((p) => this.pr(t, p, "r"))));
+      rows.push(...this.section(t, "mine", "YOUR PRS", d.createdBy.length, d.createdBy.map((p) => this.pr(t, p, "m"))));
+      rows.push(...this.section(t, "others", "OPEN PRS", d.others.length, d.others.map((p) => this.pr(t, p, "o"))));
+      rows.push(...this.section(t, "runs", "WORKFLOWS", d.runs.length, d.runs.map((r, i) =>
         h_flex().id(`gh-run-${i}`).h(metric("files.row")).flex_none().px(8).gap(8).items_center().rounded(radius(6)).cursor_pointer()
           .hover((s) => s.bg(t.hover)).on_click(() => this.open(r.url))
           .child(this.mark(t, runState(r)))
-          .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).tooltip(r.displayTitle || r.workflowName || "").child(r.workflowName || r.displayTitle || L("workflow", "сборка")))
+          .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).tooltip(r.displayTitle || r.workflowName || "").child(r.workflowName || r.displayTitle || "workflow"))
           .child(div().flex_none().max_w(110).truncate().font_family(appearance().fonts.mono).text_size(fontSize("files.meta")).text_color(t.dim).child(r.headBranch))
           .child(div().flex_none().text_size(fontSize("files.meta")).text_color(t.dim).child(ago(r.createdAt))))));
-      rows.push(...this.section(t, "issues", L("ISSUES", "ЗАДАЧИ"), d.issues.length, d.issues.map((s, i) =>
+      rows.push(...this.section(t, "issues", "ISSUES", d.issues.length, d.issues.map((s, i) =>
         h_flex().id(`gh-issue-${i}`).h(metric("files.row")).flex_none().px(8).gap(8).items_center().rounded(radius(6)).cursor_pointer()
           .hover((h) => h.bg(t.hover)).on_click(() => this.open(s.url))
           .child(div().flex_none().font_family(appearance().fonts.mono).text_size(fontSize("files.meta")).text_color(t.dim).child(`#${s.number}`))
@@ -188,11 +188,11 @@ export class GitHub {
           .child(div().flex_none().text_size(fontSize("files.meta")).text_color(t.dim).child(ago(s.updatedAt))))));
     }
     const message = this.error
-      ? (/gh: command not found|executable file not found|No such file/i.test(this.error) ? L("Install the GitHub CLI: brew install gh", "Установи GitHub CLI: brew install gh")
-        : /auth login|authentication/i.test(this.error) ? L("Log in to GitHub: gh auth login", "Войди в GitHub: gh auth login")
-        : /no git remotes|none of the git remotes|not a git repository|^Не git/i.test(this.error) ? L("No GitHub repository in this folder", "В этой папке нет репозитория GitHub")
+      ? (/gh: command not found|executable file not found|No such file/i.test(this.error) ? "Install the GitHub CLI: brew install gh"
+        : /auth login|authentication/i.test(this.error) ? "Log in to GitHub: gh auth login"
+        : /no git remotes|none of the git remotes|not a git repository|^Не git/i.test(this.error) ? "No GitHub repository in this folder"
         : this.error)
-      : this.loading && !d ? L("Loading GitHub…", "Загружаю GitHub…") : null;
+      : this.loading && !d ? "Loading GitHub…" : null;
     return v_flex().id("github").size_full().min_h(0).rounded(radius(10)).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(fontSize("files.body"))
       .child(h_flex().h(metric("files.toolbar")).flex_none().px(10).gap(3).items_center()
         .child(label(labelFont() ? "GITHUB" : "GitHub"))

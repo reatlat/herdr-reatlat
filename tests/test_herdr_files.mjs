@@ -18,8 +18,7 @@ const host = {
 const context = vm.createContext({console,Date,JSON,Set,Map,Error,Object,String});
 const shim = new vm.SyntheticModule(Object.keys(host), function() { for (const [k,v] of Object.entries(host)) this.setExport(k,v); }, {context});
 const module = new vm.SourceTextModule(fs.readFileSync(new URL('../mods/my-files/filesystem.js',import.meta.url),'utf8'), {context});
-// The interface language helper: these checks read the Russian messages.
-const strings = new vm.SyntheticModule(['L', 'style'], function() { this.setExport('L', (_en, ru) => ru); this.setExport('style', () => false); }, {context});
+const strings = new vm.SyntheticModule(['style'], function() { this.setExport('style', () => false); }, {context});
 await module.link(spec => spec === './appearance.js' ? strings : shim); await module.evaluate(); const api = module.namespace;
 let n = 0;
 async function test(name, fn) { await fn(); console.log(`ok ${++n} - ${name}`); }
@@ -59,8 +58,8 @@ await test('remote pinned root is not compared with the local HOME',()=>{
 });
 await test('an open file on another machine or space is not selected',()=>{reset();state.set('files.documents',{file:{file:'/projects/pa/a.md',on:'vps',space:'pa'}});api.openFile('/projects/pa/a.md');assert.equal(calls.at(-1).name,'tab.new');});
 await test('same file in the same space selects its existing tab',()=>{reset();state.set('files.documents',{file:{file:'/projects/pa/a.md',on:null,space:'pa'}});api.openFile('/projects/pa/a.md');assert.equal(calls.at(-1).name,'tab.select');assert.equal(calls.at(-1).args.id,'file');});
-await test('dirty descendants block rename and deletion',async()=>{reset();state.set('files.documents',{file:{file:'/projects/pa/folder/a.md',on:null,space:'pa',dirty:true}});await assert.rejects(api.operation({path:'/projects/pa/folder',action:'trash'}),/Сначала сохраните/);});
+await test('dirty descendants block rename and deletion',async()=>{reset();state.set('files.documents',{file:{file:'/projects/pa/folder/a.md',on:null,space:'pa',dirty:true}});await assert.rejects(api.operation({path:'/projects/pa/folder',action:'trash'}),/Save the open file first/);});
 await test('moving parent updates every open descendant tab',async()=>{reset();state.set('files.documents',{file:{file:'/projects/pa/folder/a.md',on:null,space:'pa',dirty:false}});await api.operation({path:'/projects/pa/folder',action:'rename'},'renamed');assert.equal(state.get('files.documents').file.file,'/projects/pa/renamed/a.md');assert.equal(state.get('files.operation'),null);});
 await test('trash marks an open file missing without closing its tab',async()=>{reset();state.set('files.documents',{file:{file:'/projects/pa/a.md',on:null,space:'pa',dirty:false}});await api.operation({path:'/projects/pa/a.md',action:'trash'});assert.equal(state.get('files.documents').file.removed,true);assert.ok(!calls.some(c=>c.name==='tab.close'));});
-await test('in-flight move locks editor saving and rejects concurrent operations',async()=>{reset();let done;pending=new Promise(r=>done=r);const moving=api.operation({path:'/projects/pa/a.md',action:'rename'},'b.md');assert.equal(api.isLocked('/projects/pa/a.md'),true);await assert.rejects(api.operation({path:'/projects/pa/b.md',action:'trash'}),/Дождитесь/);done();await moving;assert.equal(api.isLocked('/projects/pa/a.md'),false);});
+await test('in-flight move locks editor saving and rejects concurrent operations',async()=>{reset();let done;pending=new Promise(r=>done=r);const moving=api.operation({path:'/projects/pa/a.md',action:'rename'},'b.md');assert.equal(api.isLocked('/projects/pa/a.md'),true);await assert.rejects(api.operation({path:'/projects/pa/b.md',action:'trash'}),/Wait for the previous operation/);done();await moving;assert.equal(api.isLocked('/projects/pa/a.md'),false);});
 console.log(`${n} state tests passed`);

@@ -179,8 +179,7 @@ solid pixel icons in `mods/prodsovet/art/px`, the halftone in
 - sub-agents: box-drawing tree text, the working branch lit in the agent color;
 - empty workshop: a typewriter prompt; a 7 px halftone fades in at the bottom;
 - status strip: "1H 34m" (minutes in the last hour with an agent working), plan/fact limit bars (fill is
-  usage, the paper tick is an even pace; orange above pace, coral from 80%) and
-  the EN/RU language switch.
+  usage, the paper tick is an even pace; orange above pace, coral from 80%).
 
 ## Right panel: Files, Changes, GitHub
 
@@ -193,13 +192,6 @@ commit, this branch's pull request, review requests, your PRs, other open PRs wi
 check states, recent workflow runs and open issues. A row opens in the browser;
 "@" pastes the link into the space's agent. It is read only. Agency profiles turn
 on the Changes and GitHub buttons once through shared `workspace.panels`.
-
-## Language
-
-Every ProdAdvice mod reads `shared("ui.lang")` through `L(en, ru)` from the
-generated `appearance.js`. English is the default; EN/RU in the status strip
-switches all mods at once. Stock Herdr blocks (footer, settings) keep Herdr's own
-language. Input placeholders take the language their view was opened with.
 
 Rollback: Git tag `prodadvice2-pre-agency-2026-11-15` holds the previous
 PA-Advanced look.

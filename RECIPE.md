@@ -1,6 +1,6 @@
 # ProdAdvice Advanced (PA-Advanced)
 
-Every agent, under its project. Projects, worktrees and agent sessions share one sidebar tree, and each agent has an animated pixel mascot that works, waits for you or rests. Beside the terminal: file tabs with an editor and Markdown preview, project search, Git Changes, GitHub and Issues. Drag a file into a terminal to paste its path. Fork a Claude Code or Codex conversation with one key. English interface, Russian one click away. macOS, plus a Windows port. The layout is PA-Advanced.
+Every agent, under its project. Projects, worktrees and agent sessions share one sidebar tree, and each agent has an animated pixel mascot that works, waits for you or rests. Beside the terminal: file tabs with an editor and Markdown preview, project search, Git Changes, GitHub and Issues. Drag a file into a terminal to paste its path. Fork a Claude Code or Codex conversation with one key. English interface. macOS, plus a Windows port. The layout is PA-Advanced.
 
 ![Illustration of PA-Advanced with fictional data](preview.png)
 

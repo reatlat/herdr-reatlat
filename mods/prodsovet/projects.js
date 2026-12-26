@@ -5,7 +5,7 @@ import { h_flex, v_flex, Input, InputState } from "gpui-base";
 import { isRecord, listOr } from "./storage.js";
 import { spaces, machines, shared, setShared, exec, run, openOverlay, closeOverlay, props, theme, home, appHome, readTextFile, window, setAgentOrder } from "herdr";
 import { workspace, spaceLabel, join, within, native, isAbsolute, samePath, thisComputer, shortcut } from "./filesystem.js";
-import { appearance, fontSize, labelFont, L, radius } from "./appearance.js";
+import { appearance, fontSize, labelFont, radius } from "./appearance.js";
 import { px, current, hovered, glitchy, typed } from "./agency.js";
 import { mono, projectTile } from "./project-ui.js";
 import { openProjectDialog, openSessionMenu, preferredSpace } from "./project-context.js";
@@ -37,7 +37,7 @@ export function moved(list, from, to) {
   return out;
 }
 const ranks = { blocked: 4, done: 3, working: 2, idle: 1 };
-const SECTION = () => ({ 4: L("NEED YOU", "ЖДУТ ТЕБЯ"), 3: L("DONE", "ГОТОВО"), 2: L("WORKING", "РАБОТАЮТ"), 1: L("RESTING", "ОТДЫХАЮТ") });
+const SECTION = () => ({ 4: "NEED YOU", 3: "DONE", 2: "WORKING", 1: "RESTING" });
 const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
 
 export class ProjectGroupMenu {
@@ -179,14 +179,16 @@ export class ProjectTree {
 
   // Press, move onto another row of the same kind and scope, release: `drop(from, to)`.
   // A plain click never moves (the row's own on_click still runs).
-  drag(el, t, kind, id, scope, list, drop) {
+  drag(el, t, kind, id, scope, list, drop, accepts = () => true, inside = () => false, source = true) {
     const p = this.pressed, mine = p && p.kind === kind && p.scope === scope;
     const from = mine ? list.indexOf(p.id) : -1, at = list.indexOf(id);
+    const over = mine && p.moved && this.over === id && p.id !== id && accepts(p.id);
     return el.relative()
       .when(Boolean(mine && p.moved && p.id === id), e => e.opacity(0.45))
-      .when(Boolean(mine && p.moved && this.over === id && p.id !== id), e => e.child(div().absolute().left(0).right(0).h(2).bg(t.accent)
-        .when(from < at, l => l.bottom(0)).when(from > at, l => l.top(0))))
-      .on_mouse_down("left", () => { this.pressed = { kind, id, scope, moved: false }; this.over = id; })
+      .when(Boolean(over && inside(p.id)), e => e.bg(t.selected))
+      .when(Boolean(over && !inside(p.id)), e => e.child(div().absolute().left(0).right(0).h(2).bg(t.accent)
+        .when(from >= 0 && at >= 0 && from < at, l => l.bottom(0)).when(at < 0 || from < 0 || from > at, l => l.top(0))))
+      .when(source, e => e.on_mouse_down("left", () => { this.pressed = { kind, id, scope, moved: false }; this.over = id; }))
       .on_mouse_move((_e, cx) => {
         const q = this.pressed;
         if (!q || q.kind !== kind || q.scope !== scope || this.over === id) return;
@@ -195,7 +197,7 @@ export class ProjectTree {
       .on_mouse_up("left", (_e, cx) => {
         const q = this.pressed;
         this.pressed = null; this.over = null;
-        if (q && q.moved && q.kind === kind && q.scope === scope && q.id !== id) { cx.stop_propagation(); drop(q.id, id); }
+        if (q && q.moved && q.kind === kind && q.scope === scope && q.id !== id && accepts(q.id)) { cx.stop_propagation(); drop(q.id, id); }
         cx.notify();
       });
   }
@@ -269,7 +271,7 @@ export class ProjectTree {
         .when(true, el => hovered(el, t))
         .on_click(() => { if (space) run("space.select", { id: space.id }); })
         .when(Boolean(space), el => el.on_mouse_down("right", () => this.menu(space)))
-        .child(button(`${id}-fold`, `fold-${folded ? "right" : "down"}`, folded ? L("Expand", "Развернуть") : L("Collapse", "Свернуть"), cx => this.toggle(id, cx), 16))
+        .child(button(`${id}-fold`, `fold-${folded ? "right" : "down"}`, folded ? "Expand" : "Collapse", cx => this.toggle(id, cx), 16))
         .child(nested ? svg(px("branch")).size(14).flex_none().text_color(active ? t.foreground : t.dim) : projectTile(t, space, name, 18).opacity(active ? 1 : 0.55))
         .child(div().flex_1().min_w(0).truncate().text_size(nested ? 12 : fontSize("agents.body"))
           .when(nested, el => el.font_family(mono()))
@@ -280,8 +282,8 @@ export class ProjectTree {
         .when(Boolean(detail) && !TRUNK.has(detail), el => el.child(branchMark(detail)))
         .when(Boolean(status), el => el.child(owner.status(t, { status }, true)))
         .when(members.length > 0, el => el.child(div().min_w(16).h(16).px(3).flex().items_center().justify_center().border_1().border_color(t.border)
-          .font_family(mono()).text_size(10).text_color(t.dim).tooltip(L(`Agents: ${members.length}`, `Агентов: ${members.length}`)).child(String(members.length))))
-        .when(Boolean(space), el => el.child(button(`${id}-add`, "plus", L("New session / worktree", "Новая сессия / worktree"), () => this.add(space))));
+          .font_family(mono()).text_size(10).text_color(t.dim).tooltip(`Agents: ${members.length}`).child(String(members.length))))
+        .when(Boolean(space), el => el.child(button(`${id}-add`, "plus", "New session / worktree", () => this.add(space))));
     };
     // The rail is a line drawn first, so a card's selection bar can cover it.
     const rail = el => el.relative().pl(5).child(div().absolute().left(0).top(0).bottom(0).w(1).bg(t.border));
@@ -296,6 +298,10 @@ export class ProjectTree {
     const showMachines = machineNames.some(Boolean);
     machineNames.forEach((machine, at) => {
       const folders = groups.filter(g => g.machine === machine);
+      const groupId = name => `project-folder-${pathKey(machine, name)}`;
+      const repoIdFor = folder => `project-folder-repo-${pathKey(machine, folder)}`;
+      const orderedIds = listOr(shared(PROJECT_ORDER));
+      const scope = JSON.stringify(machine);
       const mine = projects.filter(p => p.machine === machine);
       const grouped = new Set();
       const claimed = folders.map(group => [group, group.repos.map(folder => {
@@ -303,6 +309,38 @@ export class ProjectTree {
         if (project) grouped.add(project.key);
         return { folder, project };
       })]);
+      const rootRows = new Map(), repoPaths = new Map(), groupNames = new Map();
+      const pathOf = project => project.checkouts.find(c => !c.meta.linked)?.root || project.main || project.checkouts[0].root;
+      for (const project of mine) repoPaths.set(repoIdFor(pathOf(project)), pathOf(project));
+      const nested = new Map();
+      for (const [group, repos] of claimed) {
+        if (group.name) groupNames.set(groupId(group.name), group.name);
+        for (const { folder } of repos) {
+          const id = repoIdFor(folder);
+          repoPaths.set(id, folder);
+          if (group.name) nested.set(id, group.name);
+        }
+      }
+      const order = ids => byOrder(ids, id => id, orderedIds);
+      const rootIds = order([...groupNames.keys(), ...[...repoPaths.keys()].filter(id => !nested.has(id))]);
+      const siblings = name => name ? order([...nested.keys()].filter(id => nested.get(id) === name)) : rootIds;
+      const changeGroup = (id, name) => {
+        if ((nested.get(id) ?? "") === name) return;
+        const source = shared(GROUPS) ?? groups;
+        setShared(GROUPS, editProjectGroups(source, machine, { type: "move", name, folder: repoPaths.get(id) }));
+      };
+      const saveOrder = (before, after) => setShared(PROJECT_ORDER, [...after, ...orderedIds.filter(id => !before.includes(id) && !after.includes(id))]);
+      const reorder = (ids, from, to) => {
+        const next = ids.includes(from) ? moved(ids, from, to) : ids.flatMap(id => id === to ? [from, id] : [id]);
+        saveOrder(ids, next);
+      };
+      const treeDrag = (el, id, name = "", isGroup = false) => this.drag(el, t, "project", id, scope, siblings(name), (from, to) => {
+        if (isGroup && repoPaths.has(from)) changeGroup(from, groupNames.get(to));
+        else {
+          if (repoPaths.has(from)) changeGroup(from, name);
+          reorder(siblings(name), from, to);
+        }
+      }, from => isGroup || repoPaths.has(from) || (!name && groupNames.has(from)), from => isGroup && repoPaths.has(from));
       if (showMachines && collapsed && at > 0) rows.push(div().h(1).mx(10).my(6).flex_none().bg(t.border));
       if (!collapsed) {
         const heading = `projects-machine-${machine ?? "local"}`;
@@ -314,10 +352,10 @@ export class ProjectTree {
           .child(div().flex_none().max_w(180).truncate().font_weight(appearance().weights.semibold).child(machine ? machine.toUpperCase() : (this.localLabel || thisComputer()).toUpperCase()))
           .child(div().flex_1().h(1).bg(t.border))
           .child(button(`${heading}-new-group`, "folder-plus", "New group", () => openGroups(machine, {})))
-          .when(away, el => el.child(div().text_size(10).text_color(t.blocked).child(state === "loading" ? L("connecting", "подключаю") : L("offline", "нет связи")))));
-        if (!mine.length && !folders.length) rows.push(div().px(28).pb(4).text_size(11).text_color(t.dim).child(L("No open projects", "Нет открытых проектов")));
+          .when(away, el => el.child(div().text_size(10).text_color(t.blocked).child(state === "loading" ? "connecting" : "offline"))));
+        if (!mine.length && !folders.length) rows.push(div().px(28).pb(4).text_size(11).text_color(t.dim).child("No open projects"));
       }
-      const drawProject = project => {
+      const drawProject = (project, name = "", folder = pathOf(project), draggable = true) => {
         const rows = [];
         const id = `project-${project.key}`, members = project.checkouts.flatMap(c => c.members);
         const main = project.checkouts.find(c => !c.meta.linked);
@@ -330,12 +368,10 @@ export class ProjectTree {
           rows.push(...members.flatMap(a => withKids(a, index.get(a.address))));
           return rows;
         }
-        const tip = [main?.root || project.main, main?.meta.branch && L(`Branch: ${main.meta.branch}`, `Ветка: ${main.meta.branch}`)].filter(Boolean).join("\n");
-        const peers = projects.filter(p => p.machine === machine).map(p => p.key);
-        const path = main?.root || project.main || project.checkouts[0].root;
-        rows.push(this.drag(head(id, project.name, members, active, target, false, tip, main?.meta.branch)
-          .child(button(`group-actions-${id}`, "more", "Move to group", () => openGroups(machine, { folder: path }))), t, "project", project.key, JSON.stringify(machine), peers,
-          (from, to) => setShared(PROJECT_ORDER, moved(projects.map(p => p.key), from, to))));
+        const tip = [main?.root || project.main, main?.meta.branch && `Branch: ${main.meta.branch}`].filter(Boolean).join("\n");
+        const header = head(id, project.name, members, active, target, false, tip, main?.meta.branch)
+          .child(button(`group-actions-${id}`, "more", "Move to group", () => openGroups(machine, { folder })));
+        rows.push(draggable ? treeDrag(header, repoIdFor(folder), name) : header);
         if (this.folded.has(id)) return rows;
         // Everything a project owns hangs on one rail under its fold arrow: the
         // main checkout's sessions first, then each worktree in its own box.
@@ -343,10 +379,10 @@ export class ProjectTree {
         for (const c of project.checkouts) {
           const cid = `checkout-${c.key}`, nested = Boolean(c.meta.linked);
           const part = [];
-          if (nested) part.push(head(cid, c.meta.branch || leaf(c.root), c.members, c.spaces.some(s => s.active), preferredSpace(c.spaces), true, `${c.root}\n${L("Git worktree of this project", "Git worktree этого проекта")}`, null));
+          if (nested) part.push(head(cid, c.meta.branch || leaf(c.root), c.members, c.spaces.some(s => s.active), preferredSpace(c.spaces), true, `${c.root}\n${"Git worktree of this project"}`, null));
           if (!nested || !this.folded.has(cid)) {
             if (c.meta.unavailable) part.push(h_flex().pl(10).pb(4).gap(6).items_center().font_family(mono()).text_size(10).text_color(t.blocked)
-              .child(div().size(5).flex_none().bg(t.blocked)).child(L("Folder unavailable", "Папка недоступна")));
+              .child(div().size(5).flex_none().bg(t.blocked)).child("Folder unavailable"));
             part.push(v_flex().id(`checkout-content-${c.key}`).flex_none().min_w(0).children(c.members.flatMap(a => withKids(a, index.get(a.address)))));
           }
           if (!nested) { inside.push(...part); continue; }
@@ -360,19 +396,20 @@ export class ProjectTree {
         return rows;
       };
       if (!collapsed) for (const [group, repos] of claimed) {
-        const id = `project-folder-${pathKey(machine, group.name)}`, folded = group.name && this.folded.has(id);
+        const id = groupId(group.name), folded = group.name && this.folded.has(id);
+        const children = [];
         const toggle = cx => this.toggle(id, cx);
-        if (group.name) rows.push(h_flex().id(id).h(32).flex_none().gap(6).items_center().text_color(t.foreground)
+        if (group.name) children.push(treeDrag(h_flex().id(id).h(32).flex_none().gap(6).items_center().text_color(t.foreground)
           .on_click((_e, cx) => toggle(cx))
-          .child(button(`${id}-fold`, `fold-${folded ? "right" : "down"}`, folded ? L("Expand", "Развернуть") : L("Collapse", "Свернуть"), toggle, 16))
+          .child(button(`${id}-fold`, `fold-${folded ? "right" : "down"}`, folded ? "Expand" : "Collapse", toggle, 16))
           .child(svg(px("folder")).size(15).flex_none()).child(div().truncate().child(group.name))
           .child(div().text_size(10).text_color(t.dim).child(String(repos.length)))
-          .child(div().flex_1()).child(button(`${id}-groups`, "more", "Edit group", () => openGroups(machine, { group: group.name }))));
-        if (!folded) rows.push((group.name ? rail(v_flex().min_w(0).ml(12).pb(4)) : v_flex().min_w(0)).children(repos.flatMap(({ folder, project }) => {
-          if (project && !project.checkouts.every(c => c.meta.linked)) return drawProject(project);
+          .child(div().flex_1()).child(button(`${id}-groups`, "more", "Edit group", () => openGroups(machine, { group: group.name }))), id, "", true));
+        const checkoutRows = ({ folder, project }) => {
+          if (project && !project.checkouts.every(c => c.meta.linked)) return drawProject(project, group.name, folder);
           const key = pathKey(machine, folder), repoId = `project-folder-repo-${key}`;
           const offline = machine && machines().find(m => m.name === machine)?.layout !== "ready";
-          return [h_flex().id(repoId).h(32).flex_none().gap(6).px(6).items_center().text_color(t.muted)
+          return [treeDrag(h_flex().id(repoId).h(32).flex_none().gap(6).px(6).items_center().text_color(t.muted)
             .when(!offline, el => hovered(el, t)).tooltip(folder)
             .on_click(() => {
               if (offline || Date.now() - (this.opening.get(key) ?? 0) < 1500) return;
@@ -380,17 +417,32 @@ export class ProjectTree {
               if (existing) run("space.select", { id: existing.id });
               else {
                 this.opening.set(key, Date.now());
-                run("space.new", { name: leaf(folder), folder, machine: machine ?? "", tab: L("Terminal", "Терминал") });
+                run("space.new", { name: leaf(folder), folder, machine: machine ?? "", tab: "Terminal" });
               }
             }).child(svg(px("folder")).size(14).flex_none()).child(div().flex_1().truncate().child(leaf(folder)))
-              .child(button(`${repoId}-groups`, "more", "Move to group", () => openGroups(machine, { folder }))),
-            ...(project ? drawProject(project) : [])];
-        })));
+              .child(button(`${repoId}-groups`, "more", "Move to group", () => openGroups(machine, { folder }))), repoId, group.name),
+            ...(project ? drawProject(project, group.name, folder, false) : [])];
+        };
+        if (group.name) {
+          if (!folded) children.push(rail(v_flex().min_w(0).ml(12).pb(4)).children(byOrder(repos, r => repoIdFor(r.folder), orderedIds).flatMap(checkoutRows)));
+          rootRows.set(id, children);
+        } else for (const repo of repos) rootRows.set(repoIdFor(repo.folder), checkoutRows(repo));
       }
       for (const project of mine) {
-        if (!collapsed && grouped.has(project.key)) continue;
-        rows.push(...drawProject(project));
+        if (collapsed) rows.push(...drawProject(project));
+        else if (!grouped.has(project.key)) rootRows.set(repoIdFor(pathOf(project)), drawProject(project));
       }
+      const boundary = (id, before) => this.drag(div().id(id).h(8).flex_none(), t, "project", id, scope, [], from => {
+        changeGroup(from, "");
+        const next = rootIds.filter(item => item !== from);
+        next.splice(before ? next.indexOf(before) : next.length, 0, from);
+        saveOrder(rootIds, next);
+      }, from => repoPaths.has(from), () => false, false);
+      for (const id of rootIds) {
+        if (!collapsed && groupNames.has(id)) rows.push(boundary(`group-before-${id}`, id));
+        rows.push(...(rootRows.get(id) ?? []));
+      }
+      if (!collapsed && groupNames.size) rows.push(boundary(`group-root-end-${scope}`));
     });
     return this.frame(rows, collapsed, t, view);
   }
@@ -438,8 +490,8 @@ export class ProjectTree {
       if (manual || collapsed || !owner.folded.has(id)) rows.push(...withKids(a, i));
     });
     if (!flat.length && !collapsed) rows.push(v_flex().px(10).pt(10).gap(6)
-      .child(div().font_family(appearance().fonts.mono).text_size(fontSize("agents.secondary")).text_color(t.foreground).frames(typed(L("> start an agent", "> запусти агента")), 110))
-      .child(div().text_size(fontSize("agents.meta")).text_color(t.dim).child(L("Agent sessions from every project show up here.", "Здесь появятся сессии агентов из всех проектов."))));
+      .child(div().font_family(appearance().fonts.mono).text_size(fontSize("agents.secondary")).text_color(t.foreground).frames(typed("> start an agent"), 110))
+      .child(div().text_size(fontSize("agents.meta")).text_color(t.dim).child("Agent sessions from every project show up here.")));
     return this.frame(rows, collapsed, t, "sessions", manual);
   }
 
@@ -468,12 +520,12 @@ export class ProjectTree {
     };
     return v_flex().size_full().min_h(0).bg(t.chrome)
       .child(h_flex().h(36).px(collapsed ? 4 : 12).flex_none().items_center().gap(14)
-        .when(!collapsed, el => el.child(tab("projects", L("PROJECTS", "ПРОЕКТЫ"))).child(tab("sessions", L("SESSIONS", "СЕССИИ"))))
+        .when(!collapsed, el => el.child(tab("projects", "PROJECTS")).child(tab("sessions", "SESSIONS")))
         .child(div().flex_1())
         // SESSIONS sorts like the Workshop did: by status, or in your own order.
         .when(view === "sessions" && !collapsed, el => el.child(h_flex().flex_none().gap(2).items_center().children([
-          ["sessions-sort-status", "clock", L("By status: need you, done, working, resting", "По статусу: ждут тебя, готово, работают, отдыхают"), false],
-          ["sessions-sort-manual", "order", L("Your order (drag to arrange)", "Свой порядок (перетаскивай)"), true],
+          ["sessions-sort-status", "clock", "By status: need you, done, working, resting", false],
+          ["sessions-sort-manual", "order", "Your order (drag to arrange)", true],
         ].map(([id, icon, hint, hand]) => {
           const on = manual === hand;
           return div().id(id).size(22).flex_none().flex().items_center().justify_center().tooltip(hint)
@@ -485,7 +537,7 @@ export class ProjectTree {
         // Open project: a bare Finder-style folder icon at its native 16px.
         .child(div().id("project-new").size(26).flex_none().flex().items_center().justify_center().rounded(radius(5))
           .text_color(t.muted).cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground))
-          .tooltip(L(`Open project… (${shortcut("⌘N", "Ctrl+Shift+N")})`, `Открыть проект… (${shortcut("⌘N", "Ctrl+Shift+N")})`))
+          .tooltip(`Open project… (${shortcut("⌘N", "Ctrl+Shift+N")})`)
           .on_click((_e, cx) => { cx.stop_propagation(); openProjectDialog(); })
           .child(svg(px("project-open")).size(16).flex_none())))
       .child(v_flex().id("project-list").flex_1().min_h(0).px(collapsed ? 0 : 6).pb(12).overflow_y_scrollbar().mode("always")

@@ -1,12 +1,10 @@
 # ProdAdvice Advanced (PA-Advanced)
 
-English · [Русский](README.ru.md)
-
 **Every agent, under its project.**
 
 A layout for the [Herdr](https://github.com/herdrdev/herdr-app) desktop app: projects,
 worktrees and agent sessions in one sidebar tree, and your files, Git, GitHub and Issues
-beside the terminal. The interface is in English, with Russian one click away.
+beside the terminal. The interface is in English.
 
 ![Illustration of PA-Advanced with fictional data, not a screenshot](preview.png)
 

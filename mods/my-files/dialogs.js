@@ -1,4 +1,4 @@
-import { appearance, fontSize, metric, radius, L, style } from "./appearance.js";
+import { appearance, fontSize, metric, radius, style } from "./appearance.js";
 // SPDX-License-Identifier: Apache-2.0
 // ProdAdvice for Herdr: customized interface and behavior, 2026. See NOTICE.
 import { View, div, svg } from "gpui-kit";
@@ -6,19 +6,19 @@ import { v_flex, h_flex, Input, InputState } from "gpui-base";
 import { props, theme, closeOverlay, shared, notify, run, exec } from "herdr";
 import { basename, parent, browse, openFile, showDialog, operation, localOperation, clipboard, paste, copyPath, reveal, revealLabel, trashLabel, onWindows } from "./filesystem.js";
 
-const labels = () => ({ "create-file": L("New file", "Новый файл"), "create-folder": L("New folder", "Новая папка"), rename: L("Rename", "Переименовать"), duplicate: L("Duplicate", "Дублировать"), trash: onWindows() ? L("Delete to Recycle Bin", "Отправить в корзину") : L("Move to Trash", "Отправить в корзину"), paste: L("Paste", "Вставить"), goto: L("Go to folder", "Перейти в папку") });
-const report = error => notify({ title: L("Failed", "Не выполнено"), body: String(error.message ?? error), level: "error" });
+const labels = () => ({ "create-file": "New file", "create-folder": "New folder", rename: "Rename", duplicate: "Duplicate", trash: onWindows() ? "Delete to Recycle Bin" : "Move to Trash", paste: "Paste", goto: "Go to folder" });
+const report = error => notify({ title: "Failed", body: String(error.message ?? error), level: "error" });
 
 export class FileMenu extends View {
   init(_p, cx) { this.target = props().target; this.at = 0; this.h = cx.focus_handle(); this.h.focus(); }
   items() {
     const t = this.target, local = !t.on, selected = !t.root;
     return [
-      ...(!t.dir ? [[L("Open file", "Открыть файл"), "open"]] : []),
-      ...(local ? [[L("New file…", "Новый файл…"), "create-file"], [L("New folder…", "Новая папка…"), "create-folder"]] : []),
-      ...(local && selected ? [[L("Rename…", "Переименовать…"), "rename"], [L("Duplicate", "Дублировать"), "duplicate"], [L("Copy", "Копировать"), "copy"], [L("Cut", "Вырезать"), "cut"]] : []),
-      ...(local && shared("files.clipboard") ? [[L("Paste…", "Вставить…"), "paste"]] : []),
-      [L("Copy path", "Копировать путь"), "copy-path"],
+      ...(!t.dir ? [["Open file", "open"]] : []),
+      ...(local ? [["New file…", "create-file"], ["New folder…", "create-folder"]] : []),
+      ...(local && selected ? [["Rename…", "rename"], ["Duplicate", "duplicate"], ["Copy", "copy"], ["Cut", "cut"]] : []),
+      ...(local && shared("files.clipboard") ? [["Paste…", "paste"]] : []),
+      ["Copy path", "copy-path"],
       ...(local ? [[revealLabel(), "reveal"]] : []),
       ...(local && selected ? [[trashLabel(), "trash"]] : []),
     ];
@@ -76,7 +76,7 @@ export class FileDialog extends View {
         const t = this.target, action = t.action, name = this.input.value();
         if (action === "goto") {
           let path = name.trim();
-          if (t.on) { const r = await exec("test", ["-d", path], { on: t.on }); if (r.code) throw new Error(L("Folder not found", "Папка не найдена")); }
+          if (t.on) { const r = await exec("test", ["-d", path], { on: t.on }); if (r.code) throw new Error("Folder not found"); }
           // The normalized path: a typed C:\x/y must match the tree's C:\x\y.
           else path = (await localOperation({ action: "directory", path })).path ?? path;
           browse(path, t.space);
@@ -99,12 +99,12 @@ export class FileDialog extends View {
       .child(div().text_size(fontSize("fileDialog.title")).font_weight(appearance().weights.semibold).child(labels()[target.action]))
       .child(div().truncate().tooltip(target.path).text_size(fontSize("fileDialog.hint")).text_color(t.dim).child(target.path))
       .when(this.needsInput(), el => el.child(Input.new(this.input).h(metric("fileDialog.input")).px(10).rounded(radius(7)).border_1().border_color(t.input).bg(t.background)))
-      .when(target.action === "trash", el => el.child(div().text_color(t.muted).child(onWindows() ? L("The file or folder will be moved to the Recycle Bin.", "Файл или папка будут перемещены в корзину Windows.") : L("The file or folder will be moved to the macOS Trash.", "Файл или папка будут перемещены в корзину macOS."))))
-      .when(target.action === "paste", el => el.child(div().text_size(fontSize("fileDialog.hint")).text_color(t.dim).child(L("You can change the name. Existing files are never overwritten.", "Можно изменить имя. Существующие файлы не перезаписываются."))))
-      .when(target.action === "duplicate", el => el.child(div().text_color(t.muted).child(L("The copy appears next to the original under a free name.", "Копия появится рядом с оригиналом под свободным именем."))))
+      .when(target.action === "trash", el => el.child(div().text_color(t.muted).child(onWindows() ? "The file or folder will be moved to the Recycle Bin." : "The file or folder will be moved to the macOS Trash.")))
+      .when(target.action === "paste", el => el.child(div().text_size(fontSize("fileDialog.hint")).text_color(t.dim).child("You can change the name. Existing files are never overwritten.")))
+      .when(target.action === "duplicate", el => el.child(div().text_color(t.muted).child("The copy appears next to the original under a free name.")))
       .child(div().flex_1().min_h(0).overflow_y_scrollbar().text_size(fontSize("fileDialog.hint")).text_color(t.ansi1).child(this.error ?? ""))
       .child(h_flex().gap(8).justify_end()
-        .child(button("files-cancel", L("Cancel", "Отмена"), () => { if (!this.busy) closeOverlay(props().overlay); }))
-        .child(button("files-confirm", this.busy ? L("Working…", "Выполняю…") : target.action === "trash" ? (onWindows() ? L("Delete", "В корзину") : L("Move to Trash", "В корзину")) : L("Done", "Готово"), (_e, cx) => this.submit(cx), true)));
+        .child(button("files-cancel", "Cancel", () => { if (!this.busy) closeOverlay(props().overlay); }))
+        .child(button("files-confirm", this.busy ? "Working…" : target.action === "trash" ? (onWindows() ? "Delete" : "Move to Trash") : "Done", (_e, cx) => this.submit(cx), true)));
   }
 }
