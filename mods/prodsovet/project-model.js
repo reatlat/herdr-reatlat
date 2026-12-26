@@ -1,6 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Stable checkout identities, independent of terminal cwd, names and agent status.
-import { isWindowsPath, native, samePath } from "./filesystem.js";
+import { isWindowsPath, join, native, samePath } from "./filesystem.js";
+
+export async function discoverProjectFolders(exec, folders) {
+  const roots = new Map();
+  for (const { machine = null, folder, name } of folders.filter(x => x && typeof x === "object")) {
+    if ((machine !== null && typeof machine !== "string") || typeof folder !== "string" || !folder.startsWith("/")) continue;
+    const root = folder.replace(/\/+$/, "") || "/", key = pathKey(machine, root);
+    roots.set(key, { key, machine, folder: root, name: typeof name === "string" && name.trim() ? name : leaf(root) });
+  }
+  return Promise.all([...roots.values()].map(async group => {
+    const { folder, machine } = group;
+    const result = await exec("find", [".", "-mindepth", "2", "-maxdepth", "2", "-name", ".git", "-print0"], { cwd: folder, on: machine, timeout: 8000 }).catch(() => null);
+    const repos = (result?.code === 0 ? result.stdout : "").split("\0")
+      .map(path => /^\.\/([^/]+)\/\.git$/.exec(path)?.[1]).filter(Boolean).map(name => join(folder, name)).sort();
+    return { ...group, repos };
+  }));
+}
 // Keep display paths intact; only identity keys fold Windows case/separators.
 export const pathKey = (on, path) => JSON.stringify([on ?? null, isWindowsPath(path) ? native(path).toLowerCase() : path]);
 export const leaf = path => path?.replace(/[/\\]+$/, "").split(/[/\\]/).pop() || "/";

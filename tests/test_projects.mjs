@@ -11,7 +11,7 @@ const plain=x=>JSON.parse(JSON.stringify(x));
 const state=new Map([['layout','PA-Advanced'],['ui.lang','ru']]);
 const storage=new Map(), calls=[], pending=[];
 let sp=[], ps=[], ts=[], ag=[], pr={role:'projects'}, width=341, order=[], machineList=[{name:null,layout:'ready'}], agentHosts=[], picker=async()=>null;
-let execFixture=null;
+let execFixture=null, folderConfig=null;
 let focusNow=()=>({space:'main',agent:'a1'});
 function element(type='div') {
  const node={type,_children:[],events:{},attrs:{}};
@@ -39,6 +39,7 @@ const host={
  settings:()=>({dark:true}),window:()=>({active:true,platform:process.platform==='win32'?'windows':'macos'}),theme,
  layout:()=>({id:'sidebar',size:{px:width}}),setAgentOrder:x=>order=x,
  run:(name,args)=>calls.push({name,args}),notify:n=>calls.push({notify:n}),playSound:x=>calls.push({sound:x}),openOverlay:p=>calls.push({overlay:p}),closeOverlay:id=>calls.push({close:id}),
+ readTextFile:async()=>folderConfig,
  knownAgents:async({on})=>{agentHosts.push(on);return [{key:'codex',name:'Codex',run:['codex'],installed:true}];},pickFolder:()=>picker(),keys:()=>[],
  exec:async(cmd,args,opts)=>{
    if(execFixture)return execFixture(cmd,args,opts);
@@ -83,6 +84,13 @@ try {
  await test('unavailable checkout keeps its last verified identity',async()=>{
    const fail=async()=>{throw Error('offline');};const result=await inspectCheckout(fail,wt,null,linked);
    assert.equal(result.repo,main.repo);assert.equal(result.unavailable,true);
+ });
+ await test('project folders discover only direct Git checkouts without opening terminals',async()=>{
+   fs.mkdirSync(path.join(temp,'misc','deep'),{recursive:true});
+   git(path.join(temp,'misc','deep'),'init','-q');
+   const folders=await model.namespace.discoverProjectFolders(host.exec,[{machine:null,folder:temp}]);
+   assert.deepEqual(plain(folders.map(f=>f.repos)),[[wt,repo].sort()]);
+   assert.equal(calls.some(c=>c.name==='space.new'),false);
  });
  const entry=(id,cwd,meta,machine=null)=>({space:{id,machine,tabs:[]},cwd,meta,label:id,members:[]});
  await test('Windows drive and UNC aliases share project and checkout identities',async()=>{
@@ -139,6 +147,23 @@ try {
  ag=ps.filter(p=>p.program?.agent).map(p=>({...p,address:p.terminal,space:p.tab==='agent'?'main':'wt',space_name:'~',status:p.terminal==='a3'?'blocked':'idle',pinned:false}));
  state.set('files.workspace-roots',{main:repo,wt});state.set('projects.checkouts.v1',{[pathKey(null,repo)]:main,[pathKey(null,wt)]:linked});
  const owner=new mod.namespace.Agents();owner.init({},cx);await flush();
+ await test('folder rows fold and open a checkout only when clicked',async()=>{
+   const idle=path.join(temp,'idle');fs.mkdirSync(idle);git(idle,'init','-q');
+   folderConfig=JSON.stringify({folders:[{folder:temp,name:'Starters'}]});
+   const grouped=new mod.namespace.Agents();grouped.init({},cx);await flush();
+   const header=`project-folder-${pathKey(null,temp)}`;
+   const row=`project-folder-repo-${pathKey(null,idle)}`;
+   let view=grouped.render(cx);
+   assert.ok(text(byId(view,header)).includes('Starters'));
+   assert.ok(!calls.some(c=>c.name==='space.new'));
+   byId(view,header).events.on_click(null,cx);
+   assert.ok(!byId(grouped.render(cx),row));
+   byId(grouped.render(cx),header).events.on_click(null,cx);
+   view=grouped.render(cx);
+   byId(view,row).events.on_click();
+   assert.deepEqual(plain(calls.at(-1)),{name:'space.new',args:{name:'idle',folder:idle,machine:'',tab:'Терминал'}});
+   calls.length=0;folderConfig=null;
+ });
  let tree=owner.render(cx);await flush();
  const pid=`project-${pathKey(null,main.repo)}`,cid=`checkout-${pathKey(null,linked.root)}`;
  await test('unified view groups with stable roots even when first terminal is at home',()=>{

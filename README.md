@@ -10,6 +10,20 @@ beside the terminal. The interface is in English, with Russian one click away.
 
 ![Illustration of PA-Advanced with fictional data, not a screenshot](preview.png)
 
+## Project folders
+
+Create `~/.config/herdr-app/project-folders.json` to group existing Git checkouts in the PA-Advanced Projects sidebar:
+
+```json
+{
+  "folders": [
+    { "machine": "devbox", "folder": "/home/dev/Work/Websites" }
+  ]
+}
+```
+
+Use the name shown in Herdr’s Machines settings, or omit `machine` for a local Unix folder. The group uses the directory’s name unless you set `name`. It lists direct Git checkouts and opens a shell only when you click a repo. Set `localLabel` at the top level if you want to rename the local machine heading. Keep this file local.
+
 ## Install
 
 You need macOS, Herdr (opened at least once), Git, `python3` and `rg`
