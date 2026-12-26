@@ -10,7 +10,7 @@ beside the terminal. The interface is in English.
 
 ## Project groups
 
-In PA-Advanced, click the folder-plus button next to a machine to create a group. Use a project's `…` button to move it to a group or ungroup it. Use the group's `…` button to rename or remove it. Removing a group keeps its projects in the sidebar. Groups never move checkouts or close terminals.
+In PA-Advanced, click a machine heading to collapse or expand its projects. Right-click the heading to create a group. Use a project's `…` button to move it to a group or ungroup it. Use the group's `…` button to rename or remove it. Removing a group keeps its projects in the sidebar. Groups never move checkouts or close terminals.
 
 To seed a group with existing checkouts before opening them, create `~/.config/herdr-app/project-folders.json`:
 

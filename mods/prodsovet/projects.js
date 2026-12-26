@@ -297,12 +297,33 @@ export class ProjectTree {
     // One section per computer once any remote machine is known: this Mac first.
     const showMachines = machineNames.some(Boolean);
     machineNames.forEach((machine, at) => {
+      const heading = `projects-machine-${machine ?? "local"}`;
+      const foldKey = `machine:${JSON.stringify(machine)}`;
+      const folded = this.folded.has(foldKey);
+      if (!collapsed || showMachines || folded) {
+        const label = machine ? machine.toUpperCase() : (this.localLabel || thisComputer()).toUpperCase();
+        const state = machine ? machines().find(m => m.name === machine)?.layout : "ready";
+        const away = state !== "ready";
+        const toggle = cx => this.toggle(foldKey, cx);
+        rows.push(h_flex().id(heading).h(28).mt(at > 0 ? 10 : 2).px(8).gap(7).items_center().flex_none()
+          .font_family(mono()).text_size(fontSize("agents.meta")).text_color(t.muted).cursor_pointer().tooltip(label)
+          .on_click((_e, cx) => toggle(cx))
+          .on_mouse_down("right", () => openGroups(machine, {}))
+          .child(svg(px(machine ? "server" : "monitor")).size(13).flex_none().text_color(away ? t.blocked : t.dim))
+          .when(!collapsed, el => el.child(div().flex_none().max_w(180).truncate().font_weight(appearance().weights.semibold).child(label))
+            .child(div().flex_1().h(1).bg(t.border))
+            .when(away, el => el.child(div().text_size(10).text_color(t.blocked).child(state === "loading" ? "connecting" : "offline"))))
+          .when(collapsed, el => el.child(div().flex_1()))
+          .child(button(`${heading}-fold`, `${folded ? "plus" : "minus"}-square`, `${folded ? "Expand" : "Collapse"} ${label}`, toggle, 16)));
+      }
+      if (folded) return;
       const folders = groups.filter(g => g.machine === machine);
+      const mine = projects.filter(p => p.machine === machine);
+      if (!collapsed && !mine.length && !folders.length) rows.push(div().px(28).pb(4).text_size(11).text_color(t.dim).child("No open projects"));
       const groupId = name => `project-folder-${pathKey(machine, name)}`;
       const repoIdFor = folder => `project-folder-repo-${pathKey(machine, folder)}`;
       const orderedIds = listOr(shared(PROJECT_ORDER));
       const scope = JSON.stringify(machine);
-      const mine = projects.filter(p => p.machine === machine);
       const grouped = new Set();
       const claimed = folders.map(group => [group, group.repos.map(folder => {
         const project = mine.find(p => !grouped.has(p.key) && (samePath(p.main, folder) || p.checkouts.some(c => samePath(c.root, folder))));
@@ -341,20 +362,6 @@ export class ProjectTree {
           reorder(siblings(name), from, to);
         }
       }, from => isGroup || repoPaths.has(from) || (!name && groupNames.has(from)), from => isGroup && repoPaths.has(from));
-      if (showMachines && collapsed && at > 0) rows.push(div().h(1).mx(10).my(6).flex_none().bg(t.border));
-      if (!collapsed) {
-        const heading = `projects-machine-${machine ?? "local"}`;
-        const state = machine ? machines().find(m => m.name === machine)?.layout : "ready";
-        const away = state !== "ready";
-        rows.push(h_flex().id(heading).h(28).mt(at > 0 ? 10 : 2).px(8).gap(7).items_center().flex_none()
-          .font_family(mono()).text_size(fontSize("agents.meta")).text_color(t.muted)
-          .child(svg(px(machine ? "server" : "monitor")).size(13).flex_none().text_color(away ? t.blocked : t.dim))
-          .child(div().flex_none().max_w(180).truncate().font_weight(appearance().weights.semibold).child(machine ? machine.toUpperCase() : (this.localLabel || thisComputer()).toUpperCase()))
-          .child(div().flex_1().h(1).bg(t.border))
-          .child(button(`${heading}-new-group`, "folder-plus", "New group", () => openGroups(machine, {})))
-          .when(away, el => el.child(div().text_size(10).text_color(t.blocked).child(state === "loading" ? "connecting" : "offline"))));
-        if (!mine.length && !folders.length) rows.push(div().px(28).pb(4).text_size(11).text_color(t.dim).child("No open projects"));
-      }
       const drawProject = (project, name = "", folder = pathOf(project), draggable = true) => {
         const rows = [];
         const id = `project-${project.key}`, members = project.checkouts.flatMap(c => c.members);

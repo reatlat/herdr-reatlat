@@ -161,7 +161,7 @@ try {
  ag=ps.filter(p=>p.program?.agent).map(p=>({...p,address:p.terminal,space:p.tab==='agent'?'main':'wt',space_name:'~',status:p.terminal==='a3'?'blocked':'idle',pinned:false}));
  state.set('files.workspace-roots',{main:repo,wt});state.set('projects.checkouts.v1',{[pathKey(null,repo)]:main,[pathKey(null,wt)]:linked});
  const owner=new mod.namespace.Agents();owner.init({},cx);await flush();
- await test('folder rows fold and open a checkout only when clicked',async()=>{
+ await test('machine and group folds preserve sidebar navigation and group creation',async()=>{
    const idle=path.join(temp,'idle');fs.mkdirSync(idle);git(idle,'init','-q');
    folderConfig=JSON.stringify({groups:[{machine:null,name:'Starters',repos:[idle]},{machine:null,name:'Elsewhere',repos:[]}]});
    const grouped=new mod.namespace.Agents();grouped.init({},cx);await flush();
@@ -169,6 +169,28 @@ try {
    const row=`project-folder-repo-${pathKey(null,idle)}`;
    let view=grouped.render(cx);
    assert.ok(text(byId(view,header)).includes('Starters'));
+   machineList.push({name:'second-host',layout:'ready'});
+   const machineHeader='projects-machine-local', fold=`${machineHeader}-fold`;
+   view=grouped.render(cx);
+   assert.equal(byId(view,machineHeader)._children.at(-1)?.attrs.id,fold);
+   assert.ok(!byId(view,`${machineHeader}-new-group`));
+   assert.match(byId(view,fold)._children[0].attrs.path,/\/minus-square\.svg$/);
+   byId(view,fold).events.on_click({},cx);
+   view=grouped.render(cx);
+   assert.ok(byId(view,'projects-machine-second-host'));
+   assert.match(byId(view,fold)._children[0].attrs.path,/\/plus-square\.svg$/);
+   assert.ok(!byId(view,header));
+   assert.ok(!byId(view,'ag-a1'));
+   byId(view,machineHeader).events.on_mouse_down_right({},cx);
+   assert.equal(calls.at(-1).overlay.props.role,'project-group-menu');
+   assert.equal(calls.at(-1).overlay.props.machine,null);
+   const reopened=new mod.namespace.Agents();reopened.init({},cx);await flush();
+   assert.ok(!byId(reopened.render(cx),header));
+   byId(view,fold).events.on_click({},cx);
+   machineList.pop();
+   view=grouped.render(cx);
+   assert.ok(byId(view,header));
+   assert.ok(byId(view,'ag-a1'));
    assert.ok(!calls.some(c=>c.name==='space.new'));
    byId(view,header).events.on_click(null,cx);
    assert.ok(!byId(grouped.render(cx),row));

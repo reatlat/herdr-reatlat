@@ -16,6 +16,10 @@ No Rust runtime, gpui-kit runtime, terminal engine or fonts are redistributed.
 mods/my-files/{file,folder,chevron-down,chevron-right}.svg:
 Lucide/Feather icons distributed with Herdr. See licenses/Lucide.txt.
 
+mods/prodsovet/art/px/{plus-square,minus-square}.svg:
+Phosphor Icons from https://github.com/phosphor-icons/core.
+See licenses/Phosphor-MIT.txt.
+
 mods/prodsovet/art/creatures/hermes-*.png:
 Original animated SVG adaptation of Nous Research's Nous girl character.
 Reference: NousResearch/hermes-agent, commit
