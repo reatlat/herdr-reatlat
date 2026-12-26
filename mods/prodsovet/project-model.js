@@ -1,22 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
 // Stable checkout identities, independent of terminal cwd, names and agent status.
-import { isWindowsPath, join, native, samePath } from "./filesystem.js";
+import { isWindowsPath, native, samePath } from "./filesystem.js";
 
-export async function discoverProjectFolders(exec, folders) {
-  const roots = new Map();
-  for (const { machine = null, folder, name } of folders.filter(x => x && typeof x === "object")) {
-    if ((machine !== null && typeof machine !== "string") || typeof folder !== "string" || !folder.startsWith("/")) continue;
-    const root = folder.replace(/\/+$/, "") || "/", key = pathKey(machine, root);
-    roots.set(key, { key, machine, folder: root, name: typeof name === "string" && name.trim() ? name : leaf(root) });
+export function editProjectGroups(groups, machine, { type, name, folder, previous }) {
+  name = name.trim();
+  const rest = groups.filter(g => g.machine !== machine);
+  const own = groups.filter(g => g.machine === machine).map(g => ({ ...g, repos: [...g.repos] }));
+  const get = name => own.find(g => g.name === name);
+  const ensure = name => get(name) ?? (own.push({ machine, name, repos: [] }), own.at(-1));
+  if (type === "create" || type === "rename") {
+    if (!name || name.length > 64 || own.some(g => g.name.toLowerCase() === name.toLowerCase() && g.name !== previous)) return groups;
+    if (type === "rename") {
+      const group = get(previous);
+      if (!group || !previous) return groups;
+      group.name = name;
+    } else ensure(name);
   }
-  return Promise.all([...roots.values()].map(async group => {
-    const { folder, machine } = group;
-    const result = await exec("find", [".", "-mindepth", "2", "-maxdepth", "2", "-name", ".git", "-print0"], { cwd: folder, on: machine, timeout: 8000 }).catch(() => null);
-    const repos = (result?.code === 0 ? result.stdout : "").split("\0")
-      .map(path => /^\.\/([^/]+)\/\.git$/.exec(path)?.[1]).filter(Boolean).map(name => join(folder, name)).sort();
-    return { ...group, repos };
-  }));
+  if (type === "remove") {
+    const group = get(name);
+    if (!group || !name) return groups;
+    if (group.repos.length) ensure("").repos.push(...group.repos);
+    own.splice(own.indexOf(group), 1);
+  }
+  if ((type === "move" || type === "create") && folder && (!name || get(name))) {
+    for (const group of own) group.repos = group.repos.filter(path => !samePath(path, folder));
+    ensure(name).repos.push(folder);
+  }
+  return [...rest, ...own.filter(g => g.name || g.repos.length)];
 }
+
 // Keep display paths intact; only identity keys fold Windows case/separators.
 export const pathKey = (on, path) => JSON.stringify([on ?? null, isWindowsPath(path) ? native(path).toLowerCase() : path]);
 export const leaf = path => path?.replace(/[/\\]+$/, "").split(/[/\\]/).pop() || "/";

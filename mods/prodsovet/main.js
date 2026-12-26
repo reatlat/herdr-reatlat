@@ -13,6 +13,7 @@ import { panePalette, styledLayout, withTerminal } from "./palette.js";
 import OpenProject from "./open-project.js";
 import { openProjectDialog, nextProjectTab, openSessionMenu } from "./project-context.js";
 import { Agents } from "./agents.js";
+import { ProjectGroupMenu } from "./projects.js";
 import { Spaces } from "./spaces.js";
 import { Picker } from "./picker.js";
 import { Changes } from "./changes.js";
@@ -326,7 +327,7 @@ class Zoo {
   }
 }
 
-const ROLES = { tabs: Tabs, "new-menu": NewMenu, "tab-menu": TabMenu, "sub-menu": SubAgentMenu, toast: Toast, zoo: Zoo, brand: Brand, agents: Agents, projects: Agents, "open-project": OpenProject, spaces: Spaces, picker: Picker, changes: Changes, github: GitHub, issues: Issues, pane: PaneHead, status: Status };
+const ROLES = { "project-group-menu": ProjectGroupMenu, tabs: Tabs, "new-menu": NewMenu, "tab-menu": TabMenu, "sub-menu": SubAgentMenu, toast: Toast, zoo: Zoo, brand: Brand, agents: Agents, projects: Agents, "open-project": OpenProject, spaces: Spaces, picker: Picker, changes: Changes, github: GitHub, issues: Issues, pane: PaneHead, status: Status };
 
 export default class ProdSovet extends View {
   init(p, cx) {

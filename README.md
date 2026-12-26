@@ -10,19 +10,21 @@ beside the terminal. The interface is in English, with Russian one click away.
 
 ![Illustration of PA-Advanced with fictional data, not a screenshot](preview.png)
 
-## Project folders
+## Project groups
 
-Create `~/.config/herdr-app/project-folders.json` to group existing Git checkouts in the PA-Advanced Projects sidebar:
+In PA-Advanced, click the folder-plus button next to a machine to create a group. Use a project's `…` button to move it to a group or ungroup it. Use the group's `…` button to rename or remove it. Removing a group keeps its projects in the sidebar. Groups never move checkouts or close terminals.
+
+To seed a group with existing checkouts before opening them, create `~/.config/herdr-app/project-folders.json`:
 
 ```json
 {
-  "folders": [
-    { "machine": "devbox", "folder": "/home/dev/Work/Websites" }
+  "groups": [
+    { "machine": "devbox", "name": "Websites", "repos": ["/home/dev/Work/site"] }
   ]
 }
 ```
 
-Use the name shown in Herdr’s Machines settings, or omit `machine` for a local Unix folder. The group uses the directory’s name unless you set `name`. It lists direct Git checkouts and opens a shell only when you click a repo. Set `localLabel` at the top level if you want to rename the local machine heading. Keep this file local.
+Use the Herdr machine name, or `null` for the local machine. The app saves subsequent group edits separately from this seed file. Set `localLabel` at the top level to customize the local machine heading. Keep real paths in your local file, not in Git.
 
 ## Install
 

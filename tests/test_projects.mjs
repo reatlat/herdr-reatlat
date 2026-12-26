@@ -54,7 +54,11 @@ const cache=new Map();
 function synth(name,exports){const m=new vm.SyntheticModule(Object.keys(exports),function(){for(const[k,v]of Object.entries(exports))this.setExport(k,v)},{context:ctx,identifier:name});cache.set(name,m);}
 synth('herdr',host);
 synth('gpui-kit',{View:class {},div:()=>element(),svg:p=>element('svg').path(p),image:p=>element('image').path(p)});
-synth('gpui-base',{v_flex:()=>element('v'),h_flex:()=>element('h'),ScrollHandle:{new:()=>({scroll_to_item(){}})},InputState:{new:({value})=>({text:value,events:{},value(){return this.text;},set_value(v){this.text=v;},on(name,fn){this.events[name]=fn;},focus(){}})},Input:{new:()=>element('input')}});
+const inputStates=new WeakSet();
+synth('gpui-base',{v_flex:()=>element('v'),h_flex:()=>element('h'),ScrollHandle:{new:()=>({scroll_to_item(){}})},InputState:{new:({value=''})=>{
+ const state={text:value,events:{},value(){return this.text;},set_value(v){this.text=v;},on(name,fn){this.events[name]=fn;},focus(){}};
+ inputStates.add(state);return state;
+}},Input:{new:state=>{assert.ok(inputStates.has(state),'Input.new expects an InputState');return element('input');}}});
 async function load(name){if(cache.has(name))return cache.get(name);const m=new vm.SourceTextModule(fs.readFileSync(name,'utf8'),{context:ctx,identifier:name});cache.set(name,m);await m.link((s,ref)=>load(s.startsWith('.')?path.resolve(path.dirname(ref.identifier),s):s));return m;}
 const model=await load(path.join(root,'mods/prodsovet/project-model.js'));await model.evaluate();
 const {inspectCheckout,projectGroups,pathKey}=model.namespace;
@@ -85,12 +89,16 @@ try {
    const fail=async()=>{throw Error('offline');};const result=await inspectCheckout(fail,wt,null,linked);
    assert.equal(result.repo,main.repo);assert.equal(result.unavailable,true);
  });
- await test('project folders discover only direct Git checkouts without opening terminals',async()=>{
-   fs.mkdirSync(path.join(temp,'misc','deep'),{recursive:true});
-   git(path.join(temp,'misc','deep'),'init','-q');
-   const folders=await model.namespace.discoverProjectFolders(host.exec,[{machine:null,folder:temp}]);
-   assert.deepEqual(plain(folders.map(f=>f.repos)),[[wt,repo].sort()]);
-   assert.equal(calls.some(c=>c.name==='space.new'),false);
+ await test('virtual groups move a repo without inferring membership from its path',()=>{
+   const edit=(groups, action)=>model.namespace.editProjectGroups(groups, 'devbox', action);
+   const seed=[{machine:'devbox',name:'Eleventy',repos:[repo]}, {machine:null,name:'Eleventy',repos:[repo]}];
+   const added=edit(seed,{type:'create',name:'Sites'});
+   const moved=edit(added,{type:'move',folder:repo,name:'Sites'});
+   assert.deepEqual(plain(moved.filter(g=>g.machine==='devbox').map(g=>g.repos)),[[],[repo]]);
+   assert.deepEqual(plain(moved.find(g=>g.machine===null).repos),[repo]);
+   const removed=edit(moved,{type:'remove',name:'Sites'});
+   assert.deepEqual(plain(removed.find(g=>g.machine==='devbox' && g.name==='').repos),[repo]);
+   assert.equal(removed.some(g=>g.name==='Sites'),false);
  });
  const entry=(id,cwd,meta,machine=null)=>({space:{id,machine,tabs:[]},cwd,meta,label:id,members:[]});
  await test('Windows drive and UNC aliases share project and checkout identities',async()=>{
@@ -149,9 +157,9 @@ try {
  const owner=new mod.namespace.Agents();owner.init({},cx);await flush();
  await test('folder rows fold and open a checkout only when clicked',async()=>{
    const idle=path.join(temp,'idle');fs.mkdirSync(idle);git(idle,'init','-q');
-   folderConfig=JSON.stringify({folders:[{folder:temp,name:'Starters'}]});
+   folderConfig=JSON.stringify({groups:[{machine:null,name:'Starters',repos:[idle]},{machine:null,name:'Elsewhere',repos:[]}]});
    const grouped=new mod.namespace.Agents();grouped.init({},cx);await flush();
-   const header=`project-folder-${pathKey(null,temp)}`;
+   const header=`project-folder-${pathKey(null,'Starters')}`;
    const row=`project-folder-repo-${pathKey(null,idle)}`;
    let view=grouped.render(cx);
    assert.ok(text(byId(view,header)).includes('Starters'));
@@ -162,6 +170,27 @@ try {
    view=grouped.render(cx);
    byId(view,row).events.on_click();
    assert.deepEqual(plain(calls.at(-1)),{name:'space.new',args:{name:'idle',folder:idle,machine:'',tab:'Терминал'}});
+   const other=`project-folder-${pathKey(null,'Elsewhere')}`;
+   byId(view,`${row}-groups`).events.on_click(null,cx);
+   const projectPopup=calls.at(-1).overlay;
+   assert.equal(projectPopup.kind,'popup');
+   assert.equal(projectPopup.props.role,'project-group-menu');
+   assert.equal(byId(grouped.render(cx),`${row}-group-editor`),undefined);
+   const projectModule=await load(path.join(root,'mods/prodsovet/projects.js'));await projectModule.evaluate();
+   const Popup=projectModule.namespace.ProjectGroupMenu;
+   const savedProps=pr;
+   const showPopup=spec=>{pr={...spec.props,overlay:'group-popup'};const popup=new Popup();popup.init({},cx);return popup;};
+   const menu=showPopup(projectPopup);
+   byId(menu.render(cx),'group-move-Elsewhere').events.on_click(null,cx);
+   pr=savedProps;
+   assert.deepEqual(plain(state.get('projects.virtual-groups.v1').map(g=>g.repos)),[[],[idle]]);
+   byId(grouped.render(cx),`${other}-groups`).events.on_click(null,cx);
+   const groupMenu=showPopup(calls.at(-1).overlay);
+   byId(groupMenu.render(cx),'group-remove').events.on_click(null,cx);
+   pr=savedProps;
+   view=grouped.render(cx);
+   assert.ok(!byId(view,other));assert.ok(byId(view,row));
+   state.delete('projects.virtual-groups.v1');state.delete('projects.folded.v1');
    calls.length=0;folderConfig=null;
  });
  let tree=owner.render(cx);await flush();
