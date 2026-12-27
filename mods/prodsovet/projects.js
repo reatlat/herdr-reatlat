@@ -44,13 +44,17 @@ export class ProjectGroupMenu {
   init(_p, cx) {
     this.target = props();
     this.handle = cx.focus_handle();
-    this.handle.focus();
-    if (!this.target.folder && !this.target.group) this.nameField("create");
+    const { action, group } = this.target;
+    if (!action) { this.handle.focus(); return; }
+    const value = action === "rename" ? group : "";
+    this.input = InputState.new({ value, placeholder: "Group name" });
+    this.input.on("submit", (_e, cx) => this.submit(cx));
+    this.input.focus();
   }
 
-  nameField(type) {
-    this.type = type;
-    this.input = InputState.new({ value: type === "rename" ? this.target.group : "", placeholder: "Group name" });
+  submit(cx) {
+    const { action, group, folder } = this.target;
+    this.save({ type: action, name: this.input.value(), previous: group, folder }, cx);
   }
 
   save(change, cx) {
@@ -71,27 +75,32 @@ export class ProjectGroupMenu {
     const t = theme();
     const close = () => closeOverlay(overlay);
     const row = (id, label, action) => div().id(id).h(32).flex_none().px(9).flex().items_center()
-      .cursor_pointer().rounded(radius(5)).hover(s => s.bg(t.selected)).on_click(() => action()).child(div().truncate().child(label));
-    const submit = () => this.save({ type: this.type, name: this.input.value(), previous: group, folder }, cx);
+      .cursor_pointer().rounded(radius(5)).hover(s => s.bg(t.selected)).on_click((_e, cx) => action(cx)).child(div().truncate().child(label));
+    const dialog = action => {
+      close();
+      openOverlay({ mod: "prodsovet", kind: "dialog", width: 360, height: 170,
+        props: { role: "project-group-menu", machine, groups, folder, group, action } });
+    };
     const options = v_flex().flex_1().min_h(0).overflow_y_scrollbar();
     if (this.input) {
       options.child(div().h(32).px(8).border_1().border_color(t.border).child(Input.new(this.input).h_full().text_size(12).text_color(t.foreground)))
-        .child(row("group-save", this.type === "rename" ? "Save name" : "Create group", submit))
+        .child(h_flex().gap(6).child(row("group-save", this.target.action === "rename" ? "Rename" : "Create group", cx => this.submit(cx)))
+          .child(row("group-cancel", "Cancel", close)))
         .when(Boolean(this.error), el => el.child(div().px(8).text_size(11).text_color(t.blocked).child(this.error)));
     } else if (folder) {
       const available = (shared(GROUPS) ?? groups).filter(g => g.machine === machine && g.name);
-      options.children(available.map(g => row(`group-move-${g.name}`, `Move to ${g.name}`, () => this.save({ type: "move", name: g.name, folder }, cx))))
-        .child(row("group-ungroup", "Ungroup", () => this.save({ type: "move", name: "", folder }, cx)))
-        .child(row("group-create", "New group…", () => { this.nameField("create"); cx.notify(); }));
+      options.children(available.map(g => row(`group-move-${g.name}`, `Move to ${g.name}`, cx => this.save({ type: "move", name: g.name, folder }, cx))))
+        .child(row("group-ungroup", "Ungroup", cx => this.save({ type: "move", name: "", folder }, cx)))
+        .child(row("group-create", "New group…", () => dialog("create")));
     } else {
-      options.child(row("group-rename", "Rename group…", () => { this.nameField("rename"); cx.notify(); }))
-        .child(row("group-remove", "Remove group", () => this.save({ type: "remove", name: group }, cx)));
+      options.child(row("group-rename", "Rename group…", () => dialog("rename")))
+        .child(row("group-remove", "Remove group", cx => this.save({ type: "remove", name: group }, cx)));
     }
     return v_flex().id("project-group-menu").track_focus(this.handle).w_full().min_h(0).max_h(400).p(5).bg(t.popover)
       .text_size(fontSize("newMenu.body")).text_color(t.foreground)
-      .on_key_down(e => { if (e.key === "escape") close(); else if (e.key === "enter" && this.input) submit(); })
-      .child(div().px(9).py(7).text_size(11).text_color(t.dim).truncate().child(folder ? leaf(folder) : group || "New group"))
-      .child(options).child(row("group-cancel", "Cancel", close));
+      .on_key_down((e, cx) => { if (e.key === "escape") { cx.stop_propagation(); close(); } })
+      .child(div().px(9).py(7).text_size(11).text_color(t.dim).truncate().child(this.input ? (group ? "Rename group" : "New group") : folder ? leaf(folder) : group))
+      .child(options);
   }
 }
 
@@ -289,8 +298,10 @@ export class ProjectTree {
     const rail = el => el.relative().pl(5).child(div().absolute().left(0).top(0).bottom(0).w(1).bg(t.border));
     const groups = shared(GROUPS) ?? this.groups;
     const openGroups = (machine, target) => {
-      openOverlay({ mod: "prodsovet", kind: "popup", width: 272, height: 410,
-        props: { role: "project-group-menu", machine, groups, ...target } });
+      const create = !target.folder && !target.group;
+      openOverlay({ mod: "prodsovet", kind: create ? "dialog" : "popup", width: create ? 360 : 272,
+        height: create ? 170 : target.group ? 104 : 410,
+        props: { role: "project-group-menu", machine, groups, ...target, action: create ? "create" : undefined } });
     };
     const rows = [];
     const machineNames = [...new Set([...projects.map(p => p.machine), ...machines().map(m => m.name)])]
@@ -409,6 +420,7 @@ export class ProjectTree {
         const toggle = cx => this.toggle(id, cx);
         if (group.name) children.push(treeDrag(h_flex().id(id).h(32).flex_none().gap(6).items_center().text_color(t.foreground)
           .on_click((_e, cx) => toggle(cx))
+          .on_mouse_down("right", () => openGroups(machine, { group: group.name }))
           .child(button(`${id}-fold`, `fold-${folded ? "right" : "down"}`, folded ? "Expand" : "Collapse", toggle, 16))
           .child(svg(px("folder")).size(15).flex_none()).child(div().truncate().child(group.name))
           .child(div().text_size(10).text_color(t.dim).child(String(repos.length)))
