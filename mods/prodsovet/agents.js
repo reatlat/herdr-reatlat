@@ -4,7 +4,7 @@ import { appearance, fontSize, metric, radius, style, labelFont } from "./appear
 // ProdAdvice for Herdr: customized interface and behavior, 2026. See NOTICE.
 // Agents in grouped or priority views; parents take their most urgent sub-agent's place.
 
-import { div, image, svg } from "gpui-kit";
+import { View, div, image, svg } from "gpui-kit";
 import { word, artFrame, artPath, artKind, ART_FRAMES } from "./creatures.js";
 import { conversationTitle } from "./antigravity-titles.js";
 import { spaceLabel } from "./filesystem.js";
@@ -109,6 +109,14 @@ function icon(p, size, color) {
   return p.tint ? svg(p.icon).size(size).flex_none().text_color(color) : image(p.icon).w(size).h(size).flex_none();
 }
 
+class AgentSprite extends View {
+  init(spec) { this.update(spec); }
+  update(spec) { this.spec = spec; }
+  render() { return spriteImage(this.spec); }
+}
+
+const spriteImage = ({ path, frame }) => image(path).absolute().top(0).left(-44 * frame).w(44 * ART_FRAMES).h(44);
+
 export class Agents {
   init(_props, cx) {
     if (props()?.sortMenu) return;
@@ -135,14 +143,46 @@ export class Agents {
     // The sprite clock: 10 fps, only while characters are on screen.
     this.tick = 0;
     this.flaskDoneSince = new Map();
-    cx.timer.every(100, (cx) => {
-      if (!window()?.active || !this.hasArt || narrow() || !this.drawn) return;
-      // All asleep: a third of the rate, the breathing is slow anyway.
+    this.sprites = new Map();
+    this.visibleSprites = new Map();
+    cx.timer.every(100, cx => {
+      if (!window()?.active) return;
       this.beat = (this.beat ?? 0) + 1;
-      if (!this.busy && this.beat % 3) return;
-      this.tick = (this.tick + 1) % (ART_FRAMES * 1000);
-      cx.notify();
+      if (this.busy || this.beat % 3 === 0) this.tick = (this.tick + 1) % (ART_FRAMES * 1000);
+      const now = Date.now();
+      let mounted = 0;
+      for (const [id, sprite] of this.sprites) {
+        if (!this.visibleSprites.has(id)) { sprite.entity.release(); this.sprites.delete(id); }
+      }
+      for (const [id, makeSpec] of this.visibleSprites) {
+        const spec = makeSpec(now);
+        const sprite = this.sprites.get(id);
+        if (!sprite) {
+          if (mounted >= 8) continue;
+          this.sprites.set(id, { ...spec, entity: cx.new(AgentSprite, spec) });
+          mounted++;
+        } else if (sprite.frame !== spec.frame || sprite.path !== spec.path) {
+          sprite.entity.set_props(spec);
+          Object.assign(sprite, spec);
+        }
+      }
+      if (mounted) cx.notify();
     });
+  }
+
+  close() {
+    for (const sprite of this.sprites.values()) sprite.entity.release();
+    this.sprites.clear();
+  }
+
+  mascot(a, i, now) {
+    const kind = a.program?.key, status = a.status, path = artPath(kind, status);
+    const started = this.flaskDoneSince.get(a.address) ?? 0;
+    const spec = at => ({ path, frame: artFrame(kind, status, this.tick + i * 5, at - started) });
+    this.visibleSprites.set(a.address, spec);
+    const sprite = this.sprites.get(a.address);
+    return div().size(44).flex_none().relative().overflow_hidden()
+      .child(sprite?.path === path ? sprite.entity : spriteImage(spec(now)));
   }
 
   // Stamps agents whose state changed. Done and idle count as one: looking at a
@@ -292,7 +332,7 @@ export class Agents {
   // compact: a ! for blocked where a header already says "Needs you".
   status(t, a, compact = false, google = null) {
     const color = t[a.status] ?? t.dim;
-    if (a.status === "working") return activitySpinner(google, agency() ? accentOf(a.program, t) : t.working).mx(1);
+    if (a.status === "working") return activitySpinner(google, agency() ? accentOf(a.program, t) : t.working, false).mx(1);
     if (a.status === "blocked" && compact) return div().size(14).flex_none().rounded(radius(4)).bg(t.blocked + "26").text_size(fontSize("agents.badge")).font_weight(appearance().weights.bold).text_color(t.blocked).flex().items_center().justify_center().child("!");
     if (a.status === "blocked") return div().flex_none().px(6).h(18).rounded(radius(5)).bg(t.blocked + "26").text_size(fontSize("agents.badge")).font_weight(appearance().weights.semibold).text_color(t.blocked).flex().items_center().child("Needs you");
     // Idle: a ring; done: a dot.
@@ -349,14 +389,14 @@ export class Agents {
     const tabCounts = new Map();
     for (const a of list) tabCounts.set(a.tab, (tabCounts.get(a.tab) ?? 0) + 1);
     const byPriority = !this.projects && sort.id === "priority";
-    const urgency = new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...this.tree(all, a.address).map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0))]));
-    const rankOf = (a) => urgency.get(a.address);
+    const urgency = byPriority ? new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...this.tree(all, a.address).map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0))])) : null;
+    const rankOf = (a) => urgency?.get(a.address) ?? this.rank(a);
     if (byPriority) list = [...list].sort((x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
     const pinned = list.filter((a) => a.pinned);
     const rest = list.filter((a) => !a.pinned);
     list = [...pinned, ...rest];
     setAgentOrder(list.map((a) => a.address));
-    this.drawn = !collapsed && list.length > 0;
+    this.visibleSprites.clear();
     this.busy = list.some((a) => a.status !== "idle");
 
     const withKids = (a, i) => {
@@ -483,11 +523,11 @@ export class Agents {
         .cursor_pointer()
         .when(!agency(), (el) => el.hover((s) => s.bg(t.hover)))
         .when(agency() && !on, (el) => hovered(el, t))
-        .on_hover((on, cx) => {
+        .when(!this.projects, el => el.on_hover((on, cx) => {
           if (on) this.hovered = a.address;
           else if (this.hovered === a.address) this.hovered = null;
           cx.notify();
-        })
+        }))
         .on_click(() => run("pane.focus", { pane: a.pane }))
         .when(isChild, childMenu)
         // PA-Advanced: the project tree makes cards draggable (reorder).
@@ -500,9 +540,7 @@ export class Agents {
             cx.notify();
           }))
           .when(!art && Boolean(pic), el => el.child(pic))
-          .when(art, el => el.child(div().size(44).flex_none().relative().overflow_hidden()
-            .child(image(artPath(a.program?.key, a.status)).absolute().top(0)
-              .left(-44 * artFrame(a.program?.key, a.status, this.tick + i * 5, now - (this.flaskDoneSince.get(a.address) ?? 0))).w(44 * ART_FRAMES).h(44)))))
+          .when(art, el => el.child(this.mascot(a, i, now))))
         .child(v_flex().flex_1().min_w(0).gap(2)
           .child(h_flex().min_w(0).gap(5).items_center()
             .child(div().min_w(0).max_w(this.projects ? 1000 : full && more ? 100 : 180).truncate().text_size(fontSize("agents.body")).text_color(idle ? t.muted : t.foreground).when(Boolean(this.projects), el => el.tooltip(name)).child(name))

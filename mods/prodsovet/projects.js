@@ -190,8 +190,9 @@ export class ProjectTree {
   // A plain click never moves (the row's own on_click still runs).
   drag(el, t, kind, id, scope, list, drop, accepts = () => true, inside = () => false, source = true) {
     const p = this.pressed, mine = p && p.kind === kind && p.scope === scope;
-    const from = mine ? list.indexOf(p.id) : -1, at = list.indexOf(id);
     const over = mine && p.moved && this.over === id && p.id !== id && accepts(p.id);
+    const order = over ? (typeof list === "function" ? list() : list) : [];
+    const from = over ? order.indexOf(p.id) : -1, at = over ? order.indexOf(id) : -1;
     return el.relative()
       .when(Boolean(mine && p.moved && p.id === id), e => e.opacity(0.45))
       .when(Boolean(over && inside(p.id)), e => e.bg(t.selected))
@@ -304,7 +305,8 @@ export class ProjectTree {
         props: { role: "project-group-menu", machine, groups, ...target, action: create ? "create" : undefined } });
     };
     const rows = [];
-    const machineNames = [...new Set([...projects.map(p => p.machine), ...machines().map(m => m.name)])]
+    const machineStates = new Map(machines().map(m => [m.name, m.layout]));
+    const machineNames = [...new Set([...projects.map(p => p.machine), ...machineStates.keys()])]
       .sort((a, b) => Number(b === null) - Number(a === null));
     // One section per computer once any remote machine is known: this Mac first.
     const showMachines = machineNames.some(Boolean);
@@ -312,9 +314,9 @@ export class ProjectTree {
       const heading = `projects-machine-${machine ?? "local"}`;
       const foldKey = `machine:${JSON.stringify(machine)}`;
       const folded = this.folded.has(foldKey);
+      const state = machine ? machineStates.get(machine) : "ready";
       if (!collapsed || showMachines || folded) {
         const label = machine ? machine.toUpperCase() : (this.localLabel || thisComputer()).toUpperCase();
-        const state = machine ? machines().find(m => m.name === machine)?.layout : "ready";
         const away = state !== "ready";
         const toggle = cx => this.toggle(foldKey, cx);
         rows.push(h_flex().id(heading).h(28).mt(at > 0 ? 10 : 2).px(8).gap(7).items_center().flex_none()
@@ -336,9 +338,15 @@ export class ProjectTree {
       const repoIdFor = folder => `project-folder-repo-${pathKey(machine, folder)}`;
       const orderedIds = listOr(shared(PROJECT_ORDER));
       const scope = JSON.stringify(machine);
+      const byPath = new Map();
+      for (const project of mine) for (const path of new Set([project.main, ...project.checkouts.map(c => c.root)])) {
+        const key = pathKey(machine, path);
+        if (!byPath.has(key)) byPath.set(key, []);
+        byPath.get(key).push(project);
+      }
       const grouped = new Set();
       const claimed = folders.map(group => [group, group.repos.map(folder => {
-        const project = mine.find(p => !grouped.has(p.key) && (samePath(p.main, folder) || p.checkouts.some(c => samePath(c.root, folder))));
+        const project = byPath.get(pathKey(machine, folder))?.find(p => !grouped.has(p.key));
         if (project) grouped.add(project.key);
         return { folder, project };
       })]);
@@ -367,7 +375,7 @@ export class ProjectTree {
         const next = ids.includes(from) ? moved(ids, from, to) : ids.flatMap(id => id === to ? [from, id] : [id]);
         saveOrder(ids, next);
       };
-      const treeDrag = (el, id, name = "", isGroup = false) => this.drag(el, t, "project", id, scope, siblings(name), (from, to) => {
+      const treeDrag = (el, id, name = "", isGroup = false) => this.drag(el, t, "project", id, scope, () => siblings(name), (from, to) => {
         if (isGroup && repoPaths.has(from)) changeGroup(from, groupNames.get(to));
         else {
           if (repoPaths.has(from)) changeGroup(from, name);
@@ -428,12 +436,12 @@ export class ProjectTree {
         const checkoutRows = ({ folder, project }) => {
           if (project && !project.checkouts.every(c => c.meta.linked)) return drawProject(project, group.name, folder);
           const key = pathKey(machine, folder), repoId = `project-folder-repo-${key}`;
-          const offline = machine && machines().find(m => m.name === machine)?.layout !== "ready";
+          const offline = state !== "ready";
           return [treeDrag(h_flex().id(repoId).h(32).flex_none().gap(6).px(6).items_center().text_color(t.muted)
             .when(!offline, el => hovered(el, t)).tooltip(folder)
             .on_click(() => {
               if (offline || Date.now() - (this.opening.get(key) ?? 0) < 1500) return;
-              const existing = spaces().find(s => (s.machine ?? null) === machine && s.folder === folder);
+              const existing = spaces().find(s => (s.machine ?? null) === machine && samePath(s.folder, folder));
               if (existing) run("space.select", { id: existing.id });
               else {
                 this.opening.set(key, Date.now());

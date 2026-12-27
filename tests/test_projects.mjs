@@ -32,10 +32,10 @@ function element(type='div') {
  }});return proxy;
 }
 const theme=()=>new Proxy({}, {get:()=> '#777777'});
-let windowActive=true;
+let windowActive=true,machineReads=0;
 const host={
  spaces:()=>sp,panes:()=>ps,terminals:()=>ts,agents:()=>ag.map(a=>({...a})),props:()=>pr,
- machines:()=>machineList,focused:()=>focusNow(),
+ machines:()=>{machineReads++;return machineList;},focused:()=>focusNow(),
  shared:k=>state.get(k),setShared:(k,v)=>state.set(k,v),home:()=>'/home/test',appHome:()=>root,
  settings:()=>({dark:true}),window:()=>({active:windowActive,platform:process.platform==='win32'?'windows':'macos'}),theme,
  layout:()=>({id:'sidebar',size:{px:width}}),setAgentOrder:x=>order=x,
@@ -169,6 +169,18 @@ try {
      assert.deepEqual(headers,['projects-machine-local','projects-machine-first-host']);
    } finally {sp.shift();}
  });
+ await test('large remote groups render every project without querying the host per row',()=>{
+   const key='projects.virtual-groups.v1',saved=state.get(key);
+   const repos=Array.from({length:120},(_,i)=>`/home/test/repo-${i}`);
+   state.set(key,[{machine:'remote-group',name:'Large',repos}]);
+   machineList.push({name:'remote-group',layout:'ready'});
+   try {
+     machineReads=0;
+     const view=owner.render(cx);
+     assert.equal(nodes(view).filter(n=>String(n.attrs.id).startsWith('project-folder-repo-')&&!String(n.attrs.id).endsWith('-groups')).length,repos.length);
+     assert.ok(machineReads<=3,`Queried machines ${machineReads} times`);
+   } finally { machineList.pop();if(saved===undefined)state.delete(key);else state.set(key,saved); }
+ });
  await test('machine and group folds preserve sidebar navigation and group creation',async()=>{
    const idle=path.join(temp,'idle');fs.mkdirSync(idle);git(idle,'init','-q');
    folderConfig=JSON.stringify({groups:[{machine:null,name:'Starters',repos:[idle]},{machine:null,name:'Elsewhere',repos:[]}]});
@@ -283,7 +295,7 @@ try {
      assert.match(text(byId(owner.render(cx),'sub-a3')),/Needs you/);
    } finally {child.status=saved;tree=owner.render(cx);}
  });
- await test('a Google worker keeps the same green spinner in the tree, a detached tab and a split tab',()=>{
+ await test('a Google worker keeps its green activity marker in the tree and terminal tabs',()=>{
    const saved=[sp,ps,ts,ag];
    const spinner=row=>nodes(row).find(n=>n.attrs.spin===900);
    const check=row=>{
@@ -300,7 +312,10 @@ try {
      ts.find(t=>t.address==='a3').parent='worker';
      const child=ag.find(a=>a.address==='a3');child.status='working';
      const pane=ps.find(p=>p.terminal==='a3');pane.status='working';
-     check(byId(owner.render(cx),'sub-a3'));
+     const childRow=byId(owner.render(cx),'sub-a3');
+     const marker=nodes(childRow).find(n=>n.attrs.path==='mods/workspace-chrome/spinner.svg');
+     assert.equal(marker?.attrs.text_color,'#82d49b');
+     assert.equal(marker.attrs.spin,undefined,'sidebar status must not schedule redraws');
      const tabs=new tabsModule.namespace.default();tabs.init();
      check(byId(tabs.render(),'tab-child'));
      // A Codex pane is first in the split, but only the Google worker is busy.
@@ -314,16 +329,23 @@ try {
      [sp,ps,ts,ag]=saved;tree=owner.render(cx);
    }
  });
- await test('agent sprites stop requesting renders while Herdr is unfocused',async()=>{
-   const intervals=new Map();let redraws=0;
+ await test('sprite ticks update retained images without redrawing the Projects tree',async()=>{
+   const intervals=new Map();let redraws=0,updates=0,releases=0;
    const view=new mod.namespace.Agents();
-   view.init({}, {...cx,timer:{...cx.timer,every:(ms,fn)=>intervals.set(ms,fn)}});
-   await flush();view.render(cx);view.busy=true;
-   const tick=()=>intervals.get(100)({notify:()=>redraws++});
+   const context={...cx,notify:()=>redraws++,new:(_kind,_props)=>({set_props:()=>updates++,release:()=>releases++})};
+   view.init({}, {...context,timer:{...cx.timer,every:(ms,fn)=>intervals.set(ms,fn)}});
+   await flush();view.render(context);
+   const tick=()=>intervals.get(100)(context);
    try {
-     windowActive=false;tick();assert.equal(redraws,0);
-     windowActive=true;tick();assert.equal(redraws,1);
+     windowActive=false;tick();assert.equal(updates,0);
+     windowActive=true;tick();view.render(context);
+     redraws=0;updates=0;
+     for(let i=0;i<6;i++) tick();
+     assert.equal(redraws,0);
+     assert.ok(updates>0);
+     windowActive=false;updates=0;tick();assert.equal(updates,0);
    } finally { windowActive=true; }
+   view.close();assert.ok(releases>0);
  });
  await test('a bare core terminal id in title falls back to the program name instead of showing t119',()=>{
    const saved=[sp,ps,ts,ag];
@@ -619,7 +641,7 @@ try {
  });
  await test('DarkPhoenix cards offer no pinning and old pins do not reorder a checkout',()=>{
    ag.find(a=>a.address==='a2').pinned=true;tree=owner.render(cx);
-   byId(tree,'ag-a1').events.on_hover(true,cx);tree=owner.render(cx);
+   assert.equal(byId(tree,'ag-a1').events.on_hover,undefined);
    assert.equal(nodes(tree).filter(n=>String(n.attrs.id).startsWith('pin-')).length,0);
    assert.ok(!nodes(tree).some(n=>n.type==='svg'&&/pin(-off)?\.svg$/.test(String(n.attrs.path))));
    assert.deepEqual(plain(order),['a1','a2','a3']);ag.find(a=>a.address==='a2').pinned=false;owner.hovered=null;

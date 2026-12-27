@@ -77,8 +77,9 @@ export function googleActivityColor(agent, byAddress) {
   return null;
 }
 
-export function activitySpinner(googleColor, fallback) {
-  return svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(googleColor ?? fallback).spin(900);
+export function activitySpinner(googleColor, fallback, animated = true) {
+  const icon = svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(googleColor ?? fallback);
+  return animated ? icon.spin(900) : icon;
 }
 
 // One neutral look everywhere, never an owner's color (agent colors stay on
