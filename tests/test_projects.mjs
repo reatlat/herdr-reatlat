@@ -32,9 +32,9 @@ function element(type='div') {
  }});return proxy;
 }
 const theme=()=>new Proxy({}, {get:()=> '#777777'});
-let windowActive=true,machineReads=0;
+let windowActive=true,machineReads=0,spaceReads=0,paneReads=0,terminalReads=0;
 const host={
- spaces:()=>sp,panes:()=>ps,terminals:()=>ts,agents:()=>ag.map(a=>({...a})),props:()=>pr,
+ spaces:()=>{spaceReads++;return sp;},panes:()=>{paneReads++;return ps;},terminals:()=>{terminalReads++;return ts;},agents:()=>ag.map(a=>({...a})),props:()=>pr,
  machines:()=>{machineReads++;return machineList;},focused:()=>focusNow(),
  shared:k=>state.get(k),setShared:(k,v)=>state.set(k,v),home:()=>'/home/test',appHome:()=>root,
  settings:()=>({dark:true}),window:()=>({active:windowActive,platform:process.platform==='win32'?'windows':'macos'}),theme,
@@ -346,6 +346,34 @@ try {
    } finally {
      [sp,ps,ts,ag]=saved;tree=owner.render(cx);
    }
+ });
+ await test('Projects reads terminals once with 20 pane-less workers',()=>{
+   const saved=ts;
+   try {
+     ts=[...saved,...Array.from({length:20},(_,i)=>({address:`bg${i}`,parent:'a1',state:'live',status:i%2?'working':'idle'}))];
+     terminalReads=0;
+     const rows=nodes(owner.render(cx)).filter(n=>n.attrs.id?.startsWith('sub-bg'));
+     assert.equal(rows.length,20);
+     assert.equal(terminalReads,1);
+   } finally {ts=saved;owner.render(cx);}
+ });
+ await test('unfocused Projects skips periodic work and resumes scans on focus',async()=>{
+   const intervals=new Map();let redraws=0,scans=0;
+   const view=new mod.namespace.Agents();
+   const context={...cx,notify:()=>redraws++,timer:{...cx.timer,every:(ms,fn)=>intervals.set(ms,fn)}};
+   view.init({},context);await flush();
+   view.projects.sync=()=>scans++;
+   redraws=0;
+   try {
+     windowActive=false;
+     intervals.get(30000)(context);intervals.get(15000)(context);
+     assert.equal(redraws,0);
+     spaceReads=paneReads=0;
+     assert.ok(view.render(context));assert.equal(scans,0);
+     assert.equal(spaceReads,1);assert.equal(paneReads,1);
+     windowActive=true;view.render(context);assert.equal(scans,1);
+     intervals.get(30000)(context);assert.equal(redraws,1);
+   } finally {windowActive=true;}
  });
  await test('sprite ticks update retained images without redrawing the Projects tree',async()=>{
    const intervals=new Map();let redraws=0,updates=0,releases=0;
@@ -769,3 +797,27 @@ try {
  });
  console.log(`${n} project tree tests passed`);
 } finally {fs.rmSync(temp,{recursive:true,force:true});}
+{
+  const { SidebarDiagnostics } = await import('../mods/prodsovet/sidebar-diagnostics.js');
+  const events = [];
+  const log = new SidebarDiagnostics('projects', event => events.push(event));
+  const failure = new TypeError('secret@private.test');
+  failure.stack = 'at render (/Users/private/secret/projects.js?v=132:215:9)';
+  const state = {active:false, visible:false};
+  const start = Date.now();
+  for (const ms of [0, 100]) {
+    assert.throws(() => log.render(state, () => { throw failure; }), e => e === failure);
+    log.flush(start + ms);
+  }
+  assert.equal(events.length, 1);
+  assert.equal(events[0].active, false);
+  assert.deepEqual(events[0].frames, ['projects.js:215:9']);
+  assert.doesNotMatch(JSON.stringify(events), /secret|private|Users/);
+  log.pending = {at:start, active:false, visible:false};
+  log.flush(start + 45000);
+  assert.equal(events.at(-1).type, 'UnfinishedRender');
+  assert.ok(events.at(-1).gapMs > 30000);
+  assert.equal(log.render(state, () => 42), 42);
+  log.flush(start + 47000);
+  assert.equal(events.length, 2);
+}

@@ -11,8 +11,7 @@ export function checkoutIdentity(space) {
   return pathKey(space.machine, meta?.root || cwd);
 }
 
-export function preferredSpace(candidates) {
-  const all = panes();
+export function preferredSpace(candidates, all = panes()) {
   return candidates.find(s => s.active)
     ?? candidates.find(s => s.tabs.some(tab => all.some(p => p.tab === tab.id && p.program?.agent)))
     ?? candidates[0];

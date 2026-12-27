@@ -4,7 +4,7 @@ import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
 import { isRecord, listOr } from "./storage.js";
 import { spaces, machines, shared, setShared, exec, run, openOverlay, closeOverlay, props, theme, home, appHome, readTextFile, window, setAgentOrder } from "herdr";
-import { workspace, spaceLabel, join, within, native, isAbsolute, samePath, thisComputer, shortcut } from "./filesystem.js";
+import { spaceWorkspace, spaceLabel, join, within, native, isAbsolute, samePath, thisComputer, shortcut } from "./filesystem.js";
 import { appearance, fontSize, labelFont, radius } from "./appearance.js";
 import { px, current, hovered, glitchy, typed } from "./agency.js";
 import { mono, projectTile } from "./project-ui.js";
@@ -127,19 +127,20 @@ export class ProjectTree {
       } catch { this.groups = []; }
       cx.notify();
     });
-    this.sync(cx);
-    cx.timer.every(15000, cx => { if (window().active) this.sync(cx); });
+    if (window()?.active) this.sync(cx);
+    cx.timer.every(15000, cx => { if (window()?.active) this.sync(cx); });
   }
 
-  entries(list = []) {
-    return spaces().map(space => {
-      const cwd = workspace(space.id).cwd || space.folder;
-      return { space, cwd, label: spaceLabel(space), meta: this.cache[pathKey(space.machine, cwd)], members: list.filter(a => a.space === space.id) };
+  entries(list = spaces(), currentPanes) {
+    const roots = shared("files.workspace-roots") ?? {};
+    return list.map(space => {
+      const cwd = spaceWorkspace(space, roots, currentPanes).cwd || space.folder;
+      return { space, cwd, label: spaceLabel(space, cwd), meta: this.cache[pathKey(space.machine, cwd)], members: [] };
     });
   }
 
-  sync(cx) {
-    for (const e of this.entries()) {
+  sync(cx, entries = this.entries()) {
+    for (const e of entries) {
       const on = e.space.machine ?? null, key = pathKey(on, e.cwd);
       if (!e.cwd || this.pending.has(key) || Date.now() - (this.checked.get(key) ?? 0) < 60000) continue;
       this.queue.set(key, { cwd: e.cwd, on });
@@ -160,7 +161,6 @@ export class ProjectTree {
             } finally {
               this.checked.set(key, Date.now());
               this.pending.delete(key);
-              cx.notify();
             }
           }
         } finally { this.workers--; }
@@ -212,9 +212,8 @@ export class ProjectTree {
       });
   }
 
-  render(cx, owner, list, withKids, collapsed, t, all) {
-    this.sync(cx);
-    const entries = this.entries(list);
+  render(cx, owner, entries, withKids, collapsed, t, all, currentPanes) {
+    if (window()?.active) this.sync(cx, entries);
     // Recover only Herdr's managed path convention, with one unambiguous local
     // repository. Cached Git identity takes precedence; never match arbitrary basenames.
     for (const e of entries) {
@@ -246,7 +245,7 @@ export class ProjectTree {
     const view = shared(VIEW) === "sessions" ? "sessions" : "projects";
     owner.caption = null;
     owner.rail = view === "projects" && !collapsed;
-    if (view === "sessions") return this.sessions(cx, owner, projects, entries, withKids, collapsed, t, all);
+    if (view === "sessions") return this.sessions(cx, owner, projects, entries, withKids, collapsed, t, currentPanes);
     const ordered = projects.flatMap(p => p.checkouts.flatMap(c => c.members));
     if (!collapsed) {
       const checkoutOf = new Map(projects.flatMap(p => p.checkouts.flatMap(c => c.members.map(a => [a.address, c]))));
@@ -258,10 +257,10 @@ export class ProjectTree {
       };
     }
     // Hidden descendants stay in navigation after their parent, once each.
-    const addresses = ordered.flatMap(a => [a.address, ...owner.tree(all, a.address).map(s => s.t.address)]);
+    const addresses = ordered.flatMap(a => [a.address, ...owner.tree(a.address).map(s => s.t.address)]);
     setAgentOrder([...new Set(addresses)]);
     const index = new Map(ordered.map((a, i) => [a.address, i]));
-    const top = members => members.flatMap(a => [a.status, ...owner.tree(all, a.address).map(s => s.t.status)])
+    const top = members => members.flatMap(a => [a.status, ...owner.tree(a.address).map(s => s.t.status)])
       .reduce((best, s) => (ranks[s] ?? 0) > (ranks[best] ?? 0) ? s : best, null);
     const button = (id, icon, hint, act, size = 14) => div().id(id).size(22).flex_none().flex().items_center().justify_center()
       .text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip(hint)
@@ -386,7 +385,7 @@ export class ProjectTree {
         const rows = [];
         const id = `project-${project.key}`, members = project.checkouts.flatMap(c => c.members);
         const main = project.checkouts.find(c => !c.meta.linked);
-        const target = preferredSpace(main?.spaces ?? project.checkouts[0].spaces);
+        const target = preferredSpace(main?.spaces ?? project.checkouts[0].spaces, currentPanes);
         const active = project.checkouts.some(c => c.spaces.some(s => s.active));
         if (collapsed) {
           rows.push(h_flex().id(id).h(34).flex_none().items_center().justify_center()
@@ -406,7 +405,7 @@ export class ProjectTree {
         for (const c of project.checkouts) {
           const cid = `checkout-${c.key}`, nested = Boolean(c.meta.linked);
           const part = [];
-          if (nested) part.push(head(cid, c.meta.branch || leaf(c.root), c.members, c.spaces.some(s => s.active), preferredSpace(c.spaces), true, `${c.root}\n${"Git worktree of this project"}`, null));
+          if (nested) part.push(head(cid, c.meta.branch || leaf(c.root), c.members, c.spaces.some(s => s.active), preferredSpace(c.spaces, currentPanes), true, `${c.root}\n${"Git worktree of this project"}`, null));
           if (!nested || !this.folded.has(cid)) {
             part.push(v_flex().id(`checkout-content-${c.key}`).flex_none().min_w(0).children(c.members.flatMap(a => withKids(a, index.get(a.address)))));
           }
@@ -475,15 +474,15 @@ export class ProjectTree {
 
   // Sessions tab: every agent in one list, most urgent and most recent first;
   // each card says which project (and worktree branch) it works in.
-  sessions(cx, owner, projects, entries, withKids, collapsed, t, all) {
+  sessions(cx, owner, projects, entries, withKids, collapsed, t, currentPanes) {
     const home = new Map();
     for (const p of projects) {
       const main = p.checkouts.find(c => !c.meta.linked);
-      const tile = preferredSpace(main?.spaces ?? p.checkouts[0].spaces);
+      const tile = preferredSpace(main?.spaces ?? p.checkouts[0].spaces, currentPanes);
       for (const c of p.checkouts) for (const s of c.spaces) home.set(s.id, { p, c, tile });
     }
     const cwdOf = new Map(entries.map(e => [e.space.id, e.cwd]));
-    const urgency = a => Math.max(ranks[a.status] ?? 0, ...owner.tree(all, a.address).map(s => ranks[owner.listed?.get(s.t.address) ?? s.t.status] ?? 0));
+    const urgency = a => Math.max(ranks[a.status] ?? 0, ...owner.tree(a.address).map(s => ranks[owner.listed?.get(s.t.address) ?? s.t.status] ?? 0));
     const manual = shared(SESSIONS_MANUAL) === true, order = listOr(shared(SESSION_ORDER));
     const all2 = projects.flatMap(p => p.checkouts.flatMap(c => c.members));
     const byUrgency = list => [...list].sort((x, y) => urgency(y) - urgency(x) || owner.since(y) - owner.since(x));
@@ -493,7 +492,7 @@ export class ProjectTree {
       const shown = flat.map(a => a.address);
       owner.dragCard = (el, a) => this.drag(el, t, "agent", a.address, "sessions", shown, (from, to) => { this.reorderAgents(shown, from, to); setShared(SESSIONS_MANUAL, true); });
     }
-    setAgentOrder([...new Set(flat.flatMap(a => [a.address, ...owner.tree(all, a.address).map(s => s.t.address)]))]);
+    setAgentOrder([...new Set(flat.flatMap(a => [a.address, ...owner.tree(a.address).map(s => s.t.address)]))]);
     owner.caption = new Map(flat.map(a => {
       const where = home.get(a.space);
       const name = where?.p.name ?? leaf(cwdOf.get(a.space) ?? "");

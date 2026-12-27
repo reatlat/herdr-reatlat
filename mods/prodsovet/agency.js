@@ -27,7 +27,7 @@ export function backgroundOnly(terminal) {
   return typeof msg === "string" && BACKGROUND.test(msg);
 }
 const BACKGROUND_TURNS = "prodsovet.backgroundTurns.v1";
-export function settled(status, address, all = terminals()) {
+export function settled(status, address, all) {
   if (status !== "working" || !address) return status;
   const t = all.find(x => x.address === address);
   if (!backgroundOnly(t)) return status;

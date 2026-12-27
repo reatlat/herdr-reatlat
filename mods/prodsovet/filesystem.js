@@ -116,28 +116,32 @@ export const trashLabel = () => onWindows() ? "Delete to Recycle Bin…" : "Move
 
 export const fileKey = (file, on = null, space = "") => JSON.stringify([on, space, file]);
 export function workspace(id) {
-  const s = spaces().find(s => id ? s.id === id : s.active);
+  return spaceWorkspace(spaces().find(s => id ? s.id === id : s.active));
+}
+export function spaceWorkspace(s, roots = shared("files.workspace-roots") ?? {}, currentPanes) {
   if (!s) return { space: null, cwd: null, on: null };
-  const roots = shared("files.workspace-roots") ?? {};
   let cwd = roots[s.id];
   if (!cwd || (!s.machine && samePath(cwd, home()))) {
     // HOME is provisional until a terminal reaches a project. Once found,
     // keep that root stable across tab switches and later shell navigation.
-    const all = panes();
+    const all = currentPanes ?? panes();
     const candidates = s.tabs.flatMap(t => all.filter(p => p.tab === t.id && p.terminal && p.cwd));
     const anchor = candidates.find(p => s.machine || !samePath(p.cwd, home()));
     cwd = anchor && s.folder && (s.machine || !samePath(s.folder, home())) && within(anchor.cwd, s.folder)
       ? s.folder : anchor?.cwd || s.folder || candidates[0]?.cwd || (!s.machine ? home() : null);
-    if (cwd && cwd !== roots[s.id]) setShared("files.workspace-roots", { ...roots, [s.id]: cwd });
+    if (cwd && cwd !== roots[s.id]) {
+      roots[s.id] = cwd;
+      setShared("files.workspace-roots", { ...roots });
+    }
   }
   return { space: s.id, cwd, on: s.machine ?? null };
 }
 // What to call a space: its own name when someone named it; otherwise its
 // project root (Herdr would name it after its first terminal's folder, which
 // turns into "~" once that tab is a shell at home).
-export function spaceLabel(s) {
+export function spaceLabel(s, resolved) {
   if (!s || s.named) return s?.name ?? "";
-  const root = workspace(s.id).cwd;
+  const root = resolved ?? spaceWorkspace(s).cwd;
   if (!root) return s.name;
   return !s.machine && samePath(root, home()) ? "~" : basename(root) || s.name;
 }

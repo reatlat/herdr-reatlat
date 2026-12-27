@@ -1,3 +1,4 @@
+import { SidebarDiagnostics } from "./sidebar-diagnostics.js";
 import { stored } from "./storage.js";
 import { appearance, fontSize, metric, radius, style, labelFont, brandFont, advanced } from "./appearance.js";
 // SPDX-License-Identifier: Apache-2.0
@@ -526,6 +527,12 @@ export default class ProdSovet extends View {
     // The layout's toast gets {title, body, level, overlay} without a role.
     const pr = props() ?? {};
     const role = pr.role ?? (pr.pane ? "pane" : pr.overlay && "title" in pr ? "toast" : "brand");
+    if (!checking() && ["projects", "agents", "brand", "sidebar-footer"].includes(role)) {
+      this.diagnostics = new SidebarDiagnostics(role, event => {
+        python(["-I", `${appHome()}/mods/prodsovet/sidebar_log.py`, appHome(), JSON.stringify(event)], { timeout: 8000 }).catch(() => {});
+      });
+      cx.timer.every(2000, () => this.diagnostics.flush());
+    }
     this.impl = new (ROLES[role] ?? Brand)();
     this.impl.init?.(p, cx);
     if (role === "status") {
@@ -546,6 +553,10 @@ export default class ProdSovet extends View {
     }
   }
   render(cx) {
+    if (this.diagnostics) return this.diagnostics.render(window(), () => this.draw(cx));
+    return this.draw(cx);
+  }
+  draw(cx) {
     const f = focused();
     if (f?.terminal && f?.space) {
       const agents = shared("files.agents") ?? {};

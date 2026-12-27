@@ -82,7 +82,7 @@ const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 // A sub-agent without a pane isn't in agents(): its raw word, error counting as
 // blocked. It's never done: it reports to its parent, and the parent's done is the news.
 const kidStatus = (k, listed) => {
-  const s = listed.get(k.address) ?? settled(k.status, k.address);
+  const s = listed.get(k.address) ?? settled(k.status, k.address, [k]);
   return s === "error" ? "blocked" : s === "done" ? "idle" : s;
 };
 const showChildStatus = status => status === "working" || status === "blocked";
@@ -130,7 +130,7 @@ export class Agents {
     this.pendingPins = stored("pins", []).filter(address => typeof address === "string");
     if (!this.pendingPins.length) localStorage.removeItem("pins");
     this.migratingPins = new Set();
-    cx.timer.every(30000, (cx) => cx.notify());
+    cx.timer.every(30000, cx => { if (window()?.active) cx.notify(); });
     // Art shows once its files exist; checked now and every minute.
     this.hasArt = false;
     const probe = (cx) => cx.spawn(async (cx) => {
@@ -139,7 +139,7 @@ export class Agents {
       if (ok !== this.hasArt) { this.hasArt = ok; cx.notify(); }
     });
     probe(cx);
-    cx.timer.every(60000, probe);
+    cx.timer.every(60000, cx => { if (window()?.active) probe(cx); });
     // The sprite clock: 10 fps, only while characters are on screen.
     this.tick = 0;
     this.flaskDoneSince = new Map();
@@ -266,14 +266,15 @@ export class Agents {
   }
 
   // Live sub-agents of `addr`, depth first, each with the tree lines in front of it.
-  tree(all, addr, lead = [], origin = this.projectSpaces?.get(addr)) {
-    const kids = all.filter((k) => k.parent === addr && k.state === "live"
-      && (!this.projects || !this.projectSpaces?.has(k.address) || this.projectSpaces.get(k.address) === origin));
+  tree(addr, lead = [], origin = this.projectSpaces?.get(addr)) {
+    const children = this.childrenByParent.get(addr);
+    if (!children) return [];
+    const kids = children.filter(k => !this.projects || !this.projectSpaces.has(k.address) || this.projectSpaces.get(k.address) === origin);
     return kids.flatMap((k, i) => {
       const last = i === kids.length - 1;
       return [
         { t: k, lines: [...lead, last ? "└" : "├"] },
-        ...this.tree(all, k.address, [...lead, last ? "" : "│"], origin),
+        ...this.tree(k.address, [...lead, last ? "" : "│"], origin),
       ];
     });
   }
@@ -351,13 +352,20 @@ export class Agents {
     // Keep that pane in the workshop; a missing report is an unknown status.
     const listed = new Set(list.map(a => a.address));
     const live = new Map(all.filter(t => t.state === "live").map(t => [t.address, t]));
-    const parents = new Set([...live.values()].filter(t => t.parent).map(t => t.parent));
-    const locations = new Map(spaces().flatMap(s => s.tabs.map(tab => [tab.id, { s, tab }])));
-    for (const p of panes()) {
+    this.childrenByParent = new Map();
+    for (const child of live.values()) {
+      if (!child.parent) continue;
+      if (!this.childrenByParent.has(child.parent)) this.childrenByParent.set(child.parent, []);
+      this.childrenByParent.get(child.parent).push(child);
+    }
+    const currentSpaces = spaces();
+    const locations = new Map(currentSpaces.flatMap(s => s.tabs.map(tab => [tab.id, { s, tab }])));
+    const currentPanes = panes();
+    for (const p of currentPanes) {
       const terminal = live.get(p.terminal);
       const location = locations.get(p.tab);
       if (!terminal || !location || listed.has(p.terminal)) continue;
-      if (!p.program?.agent && !terminal.program?.agent && !parents.has(p.terminal)) continue;
+      if (!p.program?.agent && !terminal.program?.agent && !this.childrenByParent.has(p.terminal)) continue;
       const { s, tab } = location;
       list.push({
         address: p.terminal, pane: p.pane, space: s.id, space_name: s.name,
@@ -374,33 +382,34 @@ export class Agents {
     if (this.projects) list = list.filter(a => a.program?.agent || a.status != null).map(a => ({ ...a, pinned: false }));
     this.projectSpaces = this.projects ? new Map(list.map(a => [a.address, a.space])) : null;
     // Spaces read as in the Spaces list: a project root rather than "~".
-    const spaceById = new Map(spaces().map((s) => [s.id, s]));
-    list = list.map((a) => (spaceById.has(a.space) ? { ...a, space_name: spaceLabel(spaceById.get(a.space)) } : a));
+    const entries = this.projects?.entries(currentSpaces, currentPanes);
+    const names = new Map(entries ? entries.map(e => [e.space.id, e.label]) : currentSpaces.map(s => [s.id, spaceLabel(s)]));
+    for (const a of list) a.space_name = names.get(a.space) ?? a.space_name;
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     this.migratePins(all);
-    const shown = focused()?.agent;
     const now_focus = focused();
+    const shown = now_focus?.agent;
     const now = Date.now();
     this.track(list, now);
     // A kept sub-agent (one with a pane) is in agents() too: where a tree shows
     // it, it gets no row of its own, unless it's pinned.
-    const nested = new Set(collapsed ? [] : list.flatMap((a) => this.tree(all, a.address).map((s) => s.t.address)));
+    const nested = new Set(collapsed ? [] : list.flatMap((a) => this.tree(a.address).map((s) => s.t.address)));
     list = list.filter((a) => (!this.projects && a.pinned) || !nested.has(a.address));
     const tabCounts = new Map();
     for (const a of list) tabCounts.set(a.tab, (tabCounts.get(a.tab) ?? 0) + 1);
     const byPriority = !this.projects && sort.id === "priority";
-    const urgency = byPriority ? new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...this.tree(all, a.address).map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0))])) : null;
+    const urgency = byPriority ? new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...this.tree(a.address).map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0))])) : null;
     const rankOf = (a) => urgency?.get(a.address) ?? this.rank(a);
     if (byPriority) list = [...list].sort((x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
     const pinned = list.filter((a) => a.pinned);
     const rest = list.filter((a) => !a.pinned);
     list = [...pinned, ...rest];
-    setAgentOrder(list.map((a) => a.address));
+    if (!this.projects) setAgentOrder(list.map((a) => a.address));
     this.visibleSprites.clear();
     this.busy = list.some((a) => a.status !== "idle");
 
     const withKids = (a, i) => {
-      const subs = collapsed ? [] : this.tree(all, a.address);
+      const subs = collapsed ? [] : this.tree(a.address);
       const r = row(a, i, subs);
       if (this.folded.has(a.address)) return [r];
       return [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority, live))];
@@ -437,14 +446,13 @@ export class Agents {
     // agent's own title, never an automatic tab number unless two rows would
     // otherwise read the same.
     // Read the pane snapshot once: every host read copies the whole list into JS.
-    const leads = leadPanes(panes());
-    const tabs = new Map(spaces().flatMap(s => s.tabs).map(tab => [tab.id, tab]));
+    const leads = leadPanes(currentPanes);
     const fallback = (a) => {
       const live = clean(codexName(a.title));
       return (live && !sameId(live, a) ? live : "") || a.program?.name || "";
     };
     const labels = new Map(list.map(a => {
-      const tab = tabs.get(a.tab);
+      const tab = locations.get(a.tab)?.tab;
       const many = tabCounts.get(a.tab) > 1;
       const lead = many ? a : leads.get(a.tab);
       return [a.address, tab ? title(many ? { ...tab, named: false } : tab, lead, live.get(lead?.terminal ?? a.address)) : conversationTitle(a, live.get(a.address)) || fallback(a)];
@@ -555,7 +563,11 @@ export class Agents {
         .when(!this.projects && this.hovered === a.address, el => el.child(pin));
     };
 
-    if (this.projects) return this.projects.render(cx, this, list, withKids, collapsed, t, all);
+    if (this.projects) {
+      const members = new Map(entries.map(e => [e.space.id, e.members]));
+      for (const a of list) members.get(a.space)?.push(a);
+      return this.projects.render(cx, this, entries, withKids, collapsed, t, all, currentPanes);
+    }
 
     // Groups in list order: spaces (grouped) or priority sections. Agents of a
     // space are next to each other in agents(), so neighbours make a group.
