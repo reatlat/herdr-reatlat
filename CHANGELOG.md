@@ -7,6 +7,7 @@ committed; the release moves it under the new version.
 ## Unreleased
 
 - DarkPhoenix replaces the bundled PA layouts. It keeps the square corners of PA-Advanced and adds OLED and green-tinted themes.
+- Sidebar mascots pause when Herdr loses focus and resume when it becomes active again.
 
 ## 0.7.0 (2026-11-26)
 

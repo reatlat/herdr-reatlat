@@ -136,7 +136,7 @@ export class Agents {
     this.tick = 0;
     this.flaskDoneSince = new Map();
     cx.timer.every(100, (cx) => {
-      if (!this.hasArt || narrow() || !this.drawn) return;
+      if (!window()?.active || !this.hasArt || narrow() || !this.drawn) return;
       // All asleep: a third of the rate, the breathing is slow anyway.
       this.beat = (this.beat ?? 0) + 1;
       if (!this.busy && this.beat % 3) return;

@@ -32,11 +32,12 @@ function element(type='div') {
  }});return proxy;
 }
 const theme=()=>new Proxy({}, {get:()=> '#777777'});
+let windowActive=true;
 const host={
  spaces:()=>sp,panes:()=>ps,terminals:()=>ts,agents:()=>ag.map(a=>({...a})),props:()=>pr,
  machines:()=>machineList,focused:()=>focusNow(),
  shared:k=>state.get(k),setShared:(k,v)=>state.set(k,v),home:()=>'/home/test',appHome:()=>root,
- settings:()=>({dark:true}),window:()=>({active:true,platform:process.platform==='win32'?'windows':'macos'}),theme,
+ settings:()=>({dark:true}),window:()=>({active:windowActive,platform:process.platform==='win32'?'windows':'macos'}),theme,
  layout:()=>({id:'sidebar',size:{px:width}}),setAgentOrder:x=>order=x,
  run:(name,args)=>calls.push({name,args}),notify:n=>calls.push({notify:n}),playSound:x=>calls.push({sound:x}),openOverlay:p=>calls.push({overlay:p}),closeOverlay:id=>calls.push({close:id}),
  readTextFile:async()=>folderConfig,
@@ -295,6 +296,17 @@ try {
    } finally {
      [sp,ps,ts,ag]=saved;tree=owner.render(cx);
    }
+ });
+ await test('agent sprites stop requesting renders while Herdr is unfocused',async()=>{
+   const intervals=new Map();let redraws=0;
+   const view=new mod.namespace.Agents();
+   view.init({}, {...cx,timer:{...cx.timer,every:(ms,fn)=>intervals.set(ms,fn)}});
+   await flush();view.render(cx);view.busy=true;
+   const tick=()=>intervals.get(100)({notify:()=>redraws++});
+   try {
+     windowActive=false;tick();assert.equal(redraws,0);
+     windowActive=true;tick();assert.equal(redraws,1);
+   } finally { windowActive=true; }
  });
  await test('a bare core terminal id in title falls back to the program name instead of showing t119',()=>{
    const saved=[sp,ps,ts,ag];
