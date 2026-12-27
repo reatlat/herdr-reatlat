@@ -343,6 +343,22 @@ try {
      state.delete(key);[sp,ps,ts,ag]=saved;tree=owner.render(cx);
    }
  });
+ await test('Copilot cards use a dedicated animated sprite in each agent state',()=>{
+   const agent=ag.find(a=>a.address==='a1');
+   const {program,status}=agent;
+   try {
+     agent.program={...program,key:'copilot',name:'GitHub Copilot'};
+     for(const mode of ['idle','working','blocked','done']) {
+       agent.status=mode;
+       const row=byId(owner.render(cx),'ag-a1');
+       const sprite=nodes(row).find(n=>n.attrs.path?.endsWith(`copilot-${mode}.png`));
+       assert.ok(sprite,`Missing Copilot ${mode} sprite`);
+       const png=fs.readFileSync(new URL(`../${sprite.attrs.path}`,import.meta.url));
+       assert.equal(png.readUInt32BE(16),2048);
+       assert.equal(png.readUInt32BE(20),128);
+     }
+   } finally {Object.assign(agent,{program,status});tree=owner.render(cx);}
+ });
  await test('a finished Antigravity flask drains once, holds its last frame and resets next turn',()=>{
    const agent=ag.find(a=>a.address==='a1');
    const {program,status}=agent;
