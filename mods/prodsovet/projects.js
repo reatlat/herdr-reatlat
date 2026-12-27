@@ -293,7 +293,8 @@ export class ProjectTree {
         props: { role: "project-group-menu", machine, groups, ...target } });
     };
     const rows = [];
-    const machineNames = [...new Set([...projects.map(p => p.machine), ...machines().map(m => m.name)])];
+    const machineNames = [...new Set([...projects.map(p => p.machine), ...machines().map(m => m.name)])]
+      .sort((a, b) => Number(b === null) - Number(a === null));
     // One section per computer once any remote machine is known: this Mac first.
     const showMachines = machineNames.some(Boolean);
     machineNames.forEach((machine, at) => {

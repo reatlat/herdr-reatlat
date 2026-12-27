@@ -161,6 +161,13 @@ try {
  ag=ps.filter(p=>p.program?.agent).map(p=>({...p,address:p.terminal,space:p.tab==='agent'?'main':'wt',space_name:'~',status:p.terminal==='a3'?'blocked':'idle',pinned:false}));
  state.set('files.workspace-roots',{main:repo,wt});state.set('projects.checkouts.v1',{[pathKey(null,repo)]:main,[pathKey(null,wt)]:linked});
  const owner=new mod.namespace.Agents();owner.init({},cx);await flush();
+ await test('Projects keeps the local machine first when remote projects come first',()=>{
+   sp.unshift({id:'remote-first',name:'remote-first',machine:'first-host',folder:'/home/test/remote',tabs:[]});
+   try {
+     const headers=nodes(owner.render(cx)).map(n=>n.attrs.id).filter(id=>id==='projects-machine-local'||id==='projects-machine-first-host');
+     assert.deepEqual(headers,['projects-machine-local','projects-machine-first-host']);
+   } finally {sp.shift();}
+ });
  await test('machine and group folds preserve sidebar navigation and group creation',async()=>{
    const idle=path.join(temp,'idle');fs.mkdirSync(idle);git(idle,'init','-q');
    folderConfig=JSON.stringify({groups:[{machine:null,name:'Starters',repos:[idle]},{machine:null,name:'Elsewhere',repos:[]}]});
