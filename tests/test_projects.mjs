@@ -92,6 +92,24 @@ try {
    const old={cwd,on:'atomman',unavailable:true};
    assert.deepEqual(plain(await inspectCheckout(remote,cwd,'atomman',old)),{cwd,on:'atomman',kind:'folder'});
  });
+ await test('remote transport errors do not mark a known home folder unavailable',async()=>{
+   const cwd='/home/test',on='atomman',known={cwd,on,kind:'folder'};
+   const fail=async()=>{throw Error('remote disconnected');};
+   assert.deepEqual(plain(await inspectCheckout(fail,cwd,on,{...known,unavailable:true})),known);
+ });
+ await test('an independent remote probe can confirm a missing folder or clear the warning',async()=>{
+   const cwd='/home/test',on='atomman',known={cwd,on,kind:'folder'};
+   const probe=available=>async(cmd,args,options)=>{
+     if(cmd!=='sh') throw Error('failed to start in the requested cwd');
+     assert.equal(options.cwd,undefined);
+     assert.equal(options.on,on);
+     assert.equal(args.at(-1),cwd);
+     return {code:0,stdout:available?'reachable':'unreachable'};
+   };
+   const missing=plain(await inspectCheckout(probe(false),cwd,on,known));
+   assert.deepEqual(missing,{...known,unavailable:true});
+   assert.deepEqual(plain(await inspectCheckout(probe(true),cwd,on,missing)),known);
+ });
  await test('unavailable checkout keeps its last verified identity',async()=>{
    const fail=async()=>{throw Error('offline');};const result=await inspectCheckout(fail,wt,null,linked);
    assert.equal(result.repo,main.repo);assert.equal(result.unavailable,true);
@@ -534,13 +552,13 @@ try {
    assert.equal(metadata.repo,main.repo);assert.ok(byId(tree,`checkout-${pathKey(null,metadata.root)}`));
    sp.pop();
  });
- await test('legacy missing managed checkout is grouped once and retains provenance',()=>{
+ await test('missing managed checkout stays grouped without a Projects sidebar warning',()=>{
    const missing='/home/test/.herdr/worktrees/project/old';
    sp.push({id:'old',name:'old',machine:null,folder:missing,tabs:[]});
    owner.projects.cache[pathKey(null,missing)]={cwd:missing,on:null,unavailable:true};
    owner.projects.checked.set(pathKey(null,missing),Date.now());
    tree=owner.render(cx);assert.ok(byId(tree,`checkout-${pathKey(null,missing)}`));
-   assert.ok(text(tree).includes('Folder unavailable'));
+   assert.doesNotMatch(text(tree), /Folder unavailable|Not a git repository/i);
    assert.equal(state.get('projects.checkouts.v1')[pathKey(null,missing)].inferred,true);
    sp.pop();
  });

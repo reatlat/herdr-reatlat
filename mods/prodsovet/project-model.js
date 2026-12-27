@@ -40,15 +40,22 @@ export async function inspectCheckout(exec, cwd, on, previous) {
   const git = args => exec("git", args, options);
   const plain = { cwd, on, kind: "folder" };
   const fallback = async () => {
+    const { unavailable, ...known } = previous ?? {};
+    const reachable = previous?.repo ? { ...known, cwd, on } : plain;
+    const windows = onWindows(on);
     try {
-      const folder = onWindows(on) ? await exec("cmd.exe", ["/d", "/c", "cd"], options) : await exec("pwd", ["-P"], options);
-      if (folder.code === 0) {
-        if (!previous?.repo) return plain;
-        const { unavailable, ...known } = previous;
-        return { ...known, cwd, on };
-      }
+      const folder = windows ? await exec("cmd.exe", ["/d", "/c", "cd"], options) : await exec("pwd", ["-P"], options);
+      if (folder.code === 0) return reachable;
     } catch {}
-    return { ...previous, cwd, on, unavailable: true };
+    if (on && !windows) {
+      try {
+        const probe = await exec("sh", ["-c", 'if CDPATH= cd -P "$1" 2>/dev/null; then printf reachable; else printf unreachable; fi', "sh", cwd], { on, timeout: options.timeout });
+        if (probe.code === 0 && probe.stdout === "reachable") return reachable;
+        if (probe.code === 0 && probe.stdout === "unreachable") return { ...known, cwd, on, unavailable: true };
+      } catch {}
+      return { ...known, cwd, on };
+    }
+    return { ...known, cwd, on, unavailable: true };
   };
   try {
     const [top, common, branch] = await Promise.all([

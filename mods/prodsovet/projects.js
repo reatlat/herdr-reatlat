@@ -408,8 +408,6 @@ export class ProjectTree {
           const part = [];
           if (nested) part.push(head(cid, c.meta.branch || leaf(c.root), c.members, c.spaces.some(s => s.active), preferredSpace(c.spaces), true, `${c.root}\n${"Git worktree of this project"}`, null));
           if (!nested || !this.folded.has(cid)) {
-            if (c.meta.unavailable) part.push(h_flex().pl(10).pb(4).gap(6).items_center().font_family(mono()).text_size(10).text_color(t.blocked)
-              .child(div().size(5).flex_none().bg(t.blocked)).child("Folder unavailable"));
             part.push(v_flex().id(`checkout-content-${c.key}`).flex_none().min_w(0).children(c.members.flatMap(a => withKids(a, index.get(a.address)))));
           }
           if (!nested) { inside.push(...part); continue; }
