@@ -365,7 +365,7 @@ export class Agents {
       const terminal = live.get(p.terminal);
       const location = locations.get(p.tab);
       if (!terminal || !location || listed.has(p.terminal)) continue;
-      if (!p.program?.agent && !terminal.program?.agent && !this.childrenByParent.has(p.terminal)) continue;
+      if (p.program?.key !== "qwen" && !p.program?.agent && !terminal.program?.agent && !this.childrenByParent.has(p.terminal)) continue;
       const { s, tab } = location;
       list.push({
         address: p.terminal, pane: p.pane, space: s.id, space_name: s.name,
@@ -379,7 +379,7 @@ export class Agents {
     // A finished turn with only background work left is done until seen, then idle.
     list = list.map(a => ({ ...a, status: settled(a.status, a.address, all) }));
     // PA-Advanced has no pinning: existing pins are left alone in core but ignored here.
-    if (this.projects) list = list.filter(a => a.program?.agent || a.status != null).map(a => ({ ...a, pinned: false }));
+    if (this.projects) list = list.filter(a => a.program?.agent || a.program?.key === "qwen" || a.status != null).map(a => ({ ...a, pinned: false }));
     this.projectSpaces = this.projects ? new Map(list.map(a => [a.address, a.space])) : null;
     // Spaces read as in the Spaces list: a project root rather than "~".
     const entries = this.projects?.entries(currentSpaces, currentPanes);

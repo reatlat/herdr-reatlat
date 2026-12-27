@@ -22,8 +22,8 @@ export const word = status => WORDS[status] ?? "";
 // Animated characters (Codex's build.py), as 16-frame horizontal sprite strips.
 // Herdr plays an animated WebP only once, so the mod steps the strip itself.
 export const ART_FRAMES = 16;
-export const ART_KINDS = ["claude", "codex", "gemini", "antigravity", "hermes", "copilot", "other"];
-const ART_ALIAS = { agy: "antigravity", "antigravity-cli": "antigravity" };
+export const ART_KINDS = ["claude", "codex", "gemini", "antigravity", "hermes", "copilot", "opencode", "cursor", "qwen", "pi", "other"];
+const ART_ALIAS = { grok: "cursor", agy: "antigravity", "antigravity-cli": "antigravity" };
 export function artKind(programKey) {
   const k = ART_ALIAS[programKey] ?? programKey;
   return ART_KINDS.includes(k) ? k : "other";

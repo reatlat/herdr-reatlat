@@ -447,16 +447,25 @@ try {
      state.delete(key);[sp,ps,ts,ag]=saved;tree=owner.render(cx);
    }
  });
- await test('Copilot cards use a dedicated animated sprite in each agent state',()=>{
+ await test('Qwen shows Octo before its first status report',()=>{
+   const saved=[ag,ps,ts];
+   try {
+     ag=ag.filter(a=>a.address!=='a1');
+     ts=ts.filter(a=>a.parent!=='a1');
+     ps=ps.map(p=>p.terminal==='a1'?{...p,program:{key:'qwen',name:'Qwen Code',agent:false},status:null}:p);
+     assert.ok(nodes(byId(owner.render(cx),'ag-a1')).some(n=>n.attrs.path?.endsWith('qwen-idle.png')));
+   } finally {[ag,ps,ts]=saved;tree=owner.render(cx);}
+ });
+ for(const key of ['copilot','opencode','cursor','qwen','grok','pi']) await test(`${key} cards use an animated sprite in each agent state`,()=>{
    const agent=ag.find(a=>a.address==='a1');
    const {program,status}=agent;
    try {
-     agent.program={...program,key:'copilot',name:'GitHub Copilot'};
+     agent.program={...program,key,name:key};
      for(const mode of ['idle','working','blocked','done']) {
        agent.status=mode;
        const row=byId(owner.render(cx),'ag-a1');
-       const sprite=nodes(row).find(n=>n.attrs.path?.endsWith(`copilot-${mode}.png`));
-       assert.ok(sprite,`Missing Copilot ${mode} sprite`);
+       const sprite=nodes(row).find(n=>n.attrs.path?.endsWith(`${key==='grok'?'cursor':key}-${mode}.png`));
+       assert.ok(sprite,`Missing ${key} ${mode} sprite`);
        const png=fs.readFileSync(new URL(`../${sprite.attrs.path}`,import.meta.url));
        assert.equal(png.readUInt32BE(16),2048);
        assert.equal(png.readUInt32BE(20),128);
