@@ -6,12 +6,13 @@ export const programs = [
   ['ollama', 'Ollama', 'Local server not reachable'],
 ];
 
-export async function usageRows(exec, on, windows = false, readUsage = null) {
+export async function usageRows(exec, on, windows = false, readUsage = null, ollama = false) {
   const run = (command, args) => exec(command, args, { on, timeout: 8000 }).catch(() => null);
-  const names = programs.map(([key]) => key);
+  const enabled = programs.filter(([key]) => key !== 'ollama' || ollama);
+  const names = enabled.map(([key]) => key);
   const found = await run(windows ? 'where.exe' : 'which', names);
   const installed = new Set((found?.stdout ?? '').split(/\r?\n/).map(line => line.trim().split(/[/\\]/).pop().toLowerCase().replace(/\.(exe|cmd|bat)$/i, '')));
-  return Promise.all(programs.filter(([key]) => installed.has(key)).map(async ([key, name, detail]) => {
+  return Promise.all(enabled.filter(([key]) => installed.has(key)).map(async ([key, name, detail]) => {
     if (!on && readUsage && key !== 'pi') {
       const reading = await readUsage(key);
       if (reading) return { key, name, ...reading };

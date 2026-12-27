@@ -14,7 +14,13 @@ const exec = async (command, args, options) => {
   if (command === 'ollama') return {code:0,stdout:'NAME ID SIZE PROCESSOR UNTIL\nqwen:latest abc 1GB 100% CPU Forever\n'};
   throw Error('Unexpected command');
 };
-const rows = await usageRows(exec, 'remote');
+for (const machine of [null, 'remote']) {
+  const active = await usageRows(exec, machine, false, key => assert.notEqual(key, 'ollama'));
+  assert.ok(!active.some(row => row.key === 'ollama'));
+  assert.ok(!calls.some(([cmd,args]) => cmd === 'ollama' || args.includes('ollama')));
+}
+calls.length = 0;
+const rows = await usageRows(exec, 'remote', false, null, true);
 assert.deepEqual(rows.map(row=>row.name), ['Claude Code','Codex','Copilot','Pi','Ollama']);
 assert.match(rows.find(row=>row.name==='Claude Code').detail,/\/usage/);
 assert.match(rows.find(row=>row.name==='Pi').detail,/provider/);
@@ -31,7 +37,7 @@ const local = await usageRows(exec, null, false, async key => ({
   claude: {windows:[{label:'5h',used:0,resets:null}]},
   copilot: {windows:[{label:'AIC',used:0,resets:future}]},
   ollama: {windows:[{label:'Session', used:0}, {label:'Weekly', used:19.9}], plan:'Cloud', detail:'Ollama Cloud'},
-})[key]);
+})[key], true);
 assert.deepEqual(local.map(row=>usageSummary(row)), ['0%', '10%', '0%', '', '19.9%']);
 assert.equal(local[1].plan,'prolite');
 assert.equal(usageSummary(local[1],future),'');

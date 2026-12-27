@@ -166,7 +166,7 @@ const usageButton = (id, label, focus, action) => h_flex().id(id).role("button")
   });
 
 const usageIcon = (key, size) => svg(`${key === "codex" || key === "claude" ? "mods/prodsovet/art" : "icons"}/${key}.svg`).text_color(theme().foreground).size(size).flex_none();
-const loadUsage = machine => usageRows(exec, machine, onWindows(machine), async key => {
+const loadUsage = (machine, ollama) => usageRows(exec, machine, onWindows(machine), async key => {
   const script = `${appHome()}/mods/prodsovet/limits.py`;
   try {
     const result = key === "ollama" && window()?.platform === "macos"
@@ -175,9 +175,9 @@ const loadUsage = machine => usageRows(exec, machine, onWindows(machine), async 
     if (result.code === 0) return JSON.parse(result.stdout.trim().split("\n").at(-1));
   } catch {}
   return { detail: "Usage unavailable. Refresh to retry." };
-});
+}, ollama);
 
-const usageKey = machine => `prodsovet.usage-provider:${machine ?? ""}`;
+const usageKey = machine => `prodsovet.usage-opt-in:${machine ?? ""}`;
 function refreshUsage(cx, machine, force = false) {
   const key = usageKey(machine), old = shared(key);
   if (old?.pending && Date.now() - old.pending < 30000) return;
@@ -198,7 +198,11 @@ function refreshUsage(cx, machine, force = false) {
   setShared(key, { ...old, pending: Date.now() });
   cx.spawn(async () => {
     try {
-      const rows = await loadUsage(machine);
+      let ollama = false;
+      try {
+        ollama = JSON.parse(await readTextFile(`${appHome()}/mods/prodsovet/limits.local.json`))?.ollama === true;
+      } catch {}
+      const rows = await loadUsage(machine, ollama);
       setShared(key, { rows, at: Date.now() });
     } catch {
       setShared(key, { rows: old?.rows ?? [], failed: true, at: Date.now() });
