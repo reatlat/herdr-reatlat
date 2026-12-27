@@ -246,6 +246,76 @@ class LimitsTests(unittest.TestCase):
         spec.loader.exec_module(limits)
         return limits
 
+    def test_provider_usage(self):
+        limits = self.load_limits()
+        with tempfile.TemporaryDirectory() as home, patch.object(limits, 'HOME', home):
+            limits.save_claude_status({'rate_limits': {'seven_day': {'used_percentage': 12, 'resets_at': 4102444800}}, 'transcript_path': 'private'})
+            self.assertEqual(limits.claude_status()['windows'][0]['used'], 12)
+            self.assertNotIn('private', limits.status_path().read_text())
+            previous = limits.claude_status()
+            limits.save_claude_status({})
+            self.assertEqual(limits.claude_status(), previous)
+            limits.save_claude_status({'rate_limits': {'spend_limit': {'used_usd': 25, 'limit_usd': 100}}})
+            self.assertEqual(limits.claude_status()['windows'], [
+                {'label': 'Spend limit', 'used': 25, 'resets': None, 'comparison': '$25.00 / $100.00'}])
+        with patch.dict(limits.os.environ, {'COPILOT_GITHUB_TOKEN':'test'}), patch.object(limits, 'fetch_json', return_value={
+            'copilot_plan':'business', 'quota_snapshots':{'premium_interactions':{'percent_remaining':100}, 'chat':{'unlimited':True}}}):
+            self.assertEqual(limits.copilot_usage()['windows'], [{'label':'Premium', 'used':0, 'resets':None}, {'label':'Chat', 'value':'Unlimited', 'resets':None}])
+
+    def test_claude_credits(self):
+        limits = self.load_limits()
+        legacy = {'extra_usage': {'is_enabled': True, 'monthly_limit': 15000, 'used_credits': 10267}}
+        self.assertEqual(limits.claude_credits(legacy), {'label': '$102.67 / $150.00', 'used': 68})
+        spend = {'used': {'amount_minor': 0}, 'cap': {'money': {'amount_minor': 100, 'exponent': 0}}}
+        self.assertEqual(limits.claude_credits({'spend': spend}), {'label': '$0.00 / $100.00', 'used': 0})
+        self.assertIsNone(limits.claude_credits({'spend': {'balance': 100}}))
+        legacy['extra_usage']['is_enabled'] = False
+        self.assertIsNone(limits.claude_credits(legacy))
+
+    def test_claude_status_forwarding(self):
+        limits = self.load_limits()
+        raw = json.dumps({'rate_limits': {'five_hour': {'used_percentage': 0, 'resets_at': 4102444800}}})
+        with tempfile.TemporaryDirectory() as home, patch.object(limits, 'HOME', home), \
+             patch.object(limits.sys, 'argv', ['limits.py', '--claude-forward']), \
+             patch.object(limits.sys, 'stdin', io.StringIO(raw)), contextlib.redirect_stdout(io.StringIO()) as out:
+            limits.main()
+            self.assertEqual(out.getvalue(), raw)
+            self.assertEqual(limits.claude_status()['windows'][0]['used'], 0)
+
+    def test_copilot_signed_in_cli(self):
+        limits = self.load_limits()
+        data = {'copilot_plan': 'business', 'login': 'dev', 'quota_snapshots': {
+            'chat': {'unlimited': True, 'percent_remaining': 100},
+            'completions': {'unlimited': True},
+            'premium_interactions': {'unlimited': True, 'percent_remaining': 100, 'token_based_billing': True, 'credits_used': 2400}}}
+        with patch.dict(limits.os.environ, {}, clear=True), patch.object(limits.subprocess, 'check_output', return_value=json.dumps(data)):
+            row = limits.copilot_usage()
+        self.assertEqual([(w['label'], w['value']) for w in row['windows']],
+                         [('AIC', '2,400 AIC'), ('Chat', 'No separate cap'), ('Completions', 'Unlimited')])
+        aic = row['windows'][0]
+        self.assertNotIn('used', aic)
+        self.assertEqual(aic['comparison'], 'Unlimited (GitHub) · Org limits may apply')
+        data['quota_snapshots']['premium_interactions'].update(unlimited=False, entitlement=3000, percent_remaining=20)
+        with patch.dict(limits.os.environ, {}, clear=True), patch.object(limits.subprocess, 'check_output', return_value=json.dumps(data)):
+            limited = limits.copilot_usage()['windows'][0]
+        self.assertEqual(limited['used'], 80)
+        self.assertEqual(limited['comparison'], '$24.00 used of $30.00')
+        data['quota_snapshots']['premium_interactions']['has_quota'] = False
+        with patch.dict(limits.os.environ, {}, clear=True), patch.object(limits.subprocess, 'check_output', return_value=json.dumps(data)):
+            self.assertEqual(limits.copilot_usage()['windows'][0]['value'], 'Blocked')
+        self.assertIn('dev', row['detail'])
+
+    def test_ollama_usage(self):
+        limits = self.load_limits()
+        balance = {'included': {'session': {'remaining_percent': 100},
+                                'weekly': {'remaining_percent': 80.08, 'resets_at': '2030-01-01T00:00:00Z'}}}
+        row = limits.ollama_usage(balance, {'request_count': 123})
+        self.assertEqual([w['used'] for w in row['windows']], [0, 19.9])
+        self.assertEqual(row['windows'][1]['resets'], 1893456000)
+        self.assertIn('123', row['detail'])
+        self.assertEqual(limits.ollama_usage({'included': {'allowance_usd': 20, 'balance_usd': 15}}, {})['windows'][0]['used'], 25)
+        self.assertFalse(limits.ollama_usage({}, {})['windows'])
+
     def test_disabled_never_reads_credentials_or_sessions(self):
         limits = self.load_limits()
         with patch.object(limits, 'claude', side_effect=AssertionError('credentials accessed')), \

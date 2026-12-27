@@ -7,7 +7,7 @@ import { appearance, fontSize, metric, radius, style, labelFont, brandFont, adva
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, panes, props, run, theme, home, layout, window, shared, setShared, spaces, keys, focused, exec, appHome, closeOverlay, settings, terminals, nextCommand, openOverlay, updates } from "herdr";
+import { agents, panes, props, run, theme, home, readTextFile, layout, window, shared, setShared, spaces, keys, focused, exec, appHome, closeOverlay, settings, terminals, nextCommand, openOverlay, updates, checking } from "herdr";
 import { conversationTitle, watchConversationTitles } from "./antigravity-titles.js";
 import { panePalette, styledLayout, withTerminal } from "./palette.js";
 import OpenProject from "./open-project.js";
@@ -21,12 +21,13 @@ import { GitHub } from "./github.js";
 import { mini, word, artFrame, artPath, ART_FRAMES, ART_KINDS } from "./creatures.js";
 import { agency, accentOf, railFrames, glitchy, icon, settled, watchBackground } from "./agency.js";
 
-import { workspace, newTerminal, python, tilde, thisComputer } from "./filesystem.js";
+import { workspace, newTerminal, python, tilde, thisComputer, onWindows } from "./filesystem.js";
 import Tabs from "./file-tabs.js";
 import NewMenu from "./file-new-menu.js";
 import TabMenu from "./file-tab-menu.js";
 import SubAgentMenu from "./sub-menu.js";
 import { Issues } from "./issues.js";
+import { usagePositions, programs, primaryWindow, usageRows, usageSummary } from "./usage-data.js";
 
 
 function find(node, id) {
@@ -156,12 +157,66 @@ function resetIn(sec) {
 // Activity: whether agents worked, per 2-minute bucket, for the last hour.
 const BUCKET = 120000, BUCKETS = 30;
 const WINDOW_SEC = { "5h": 5 * 3600, "7d": 7 * 86400 };
+const usageButton = (id, label, focus, action) => h_flex().id(id).role("button").accessibility_label(label)
+  .track_focus(focus).tab_stop(true).items_center().cursor_pointer().on_click(action)
+  .on_key_down((e, cx) => {
+    if (!["enter", "return", "space"].includes(e.key)) return;
+    cx.stop_propagation();
+    action(e, cx);
+  });
+
+const usageIcon = (key, size) => svg(`${key === "codex" || key === "claude" ? "mods/prodsovet/art" : "icons"}/${key}.svg`).text_color(theme().foreground).size(size).flex_none();
+const loadUsage = machine => usageRows(exec, machine, onWindows(machine), async key => {
+  const script = `${appHome()}/mods/prodsovet/limits.py`;
+  try {
+    const result = key === "ollama" && window()?.platform === "macos"
+      ? await exec("/bin/zsh", ["-ic", 'exec /usr/bin/python3 -I "$1" --ollama', "--", script], { timeout: 14000 })
+      : await python([script, `--${key}`], { timeout: 12000 });
+    if (result.code === 0) return JSON.parse(result.stdout.trim().split("\n").at(-1));
+  } catch {}
+  return { detail: "Usage unavailable. Refresh to retry." };
+});
+
+const usageKey = machine => `prodsovet.usage-provider:${machine ?? ""}`;
+function refreshUsage(cx, machine, force = false) {
+  const key = usageKey(machine), old = shared(key);
+  if (old?.pending && Date.now() - old.pending < 30000) return;
+  if (!force && old && Date.now() - old.at < 180000) {
+    const claude = !machine && old.rows?.find(row => row.key === "claude");
+    if (claude) cx.spawn(async () => {
+      try {
+        const data = JSON.parse(await readTextFile(`${home()}/.cache/herdr/claude-usage.json`));
+        if (!(data?.updated > (claude.updated ?? 0)) || Date.now() - data.updated >= 86400000 || !Array.isArray(data.windows)) return;
+        const row = { key: claude.key, name: claude.name, updated: data.updated, windows: data.windows };
+        if (usageSummary(row) && shared(key)?.at === old.at && !shared(key).pending) {
+          setShared(key, { ...old, rows: old.rows.map(r => r === claude ? row : r) });
+        }
+      } catch {}
+    });
+    return;
+  }
+  setShared(key, { ...old, pending: Date.now() });
+  cx.spawn(async () => {
+    try {
+      const rows = await loadUsage(machine);
+      setShared(key, { rows, at: Date.now() });
+    } catch {
+      setShared(key, { rows: old?.rows ?? [], failed: true, at: Date.now() });
+    }
+  });
+}
+
 class Status {
   init(_p, cx) {
     watchConversationTitles(cx);
+    this.usageFocus = cx.focus_handle();
     this.limits = null;
     this.refresh(cx);
     cx.timer.every(180000, (cx) => this.refresh(cx));
+    if (!checking()) {
+      this.refreshUsage(cx);
+      cx.timer.every(2000, cx => { if (window()?.active) this.refreshUsage(cx); });
+    }
     this.activity = stored("activity", {});
     this.sample(cx);
     cx.timer.every(20000, (cx) => this.sample(cx));
@@ -192,19 +247,38 @@ class Status {
     const span = WINDOW_SEC[key];
     const plan = resets && span ? Math.min(1, Math.max(0, 1 - (resets - Date.now() / 1000) / span)) : null;
     const fact = Math.min(1, Math.max(0, used / 100));
-    const color = used >= 80 ? t.blocked : plan != null && fact > plan + 0.05 ? t.working : t.done;
     const W = 34;
     return div().w(W).h(5).flex_none().relative().bg(t.input + "66")
-      .child(div().absolute().top(0).left(0).h(5).w(Math.max(1, Math.round(W * fact))).bg(color))
+      .child(div().absolute().top(0).left(0).h(5).w(Math.max(1, Math.round(W * fact))).bg(t.accent))
       .when(plan != null, (el) => el.child(div().absolute().top(-2).left(Math.min(W - 1, Math.round(W * plan))).w(1).h(9).bg(t.foreground)));
   }
   refresh(cx) {
     cx.spawn(async (cx) => {
       try {
         const r = await python([`${appHome()}/mods/prodsovet/limits.py`], { timeout: 40000 });
-        if (r.code === 0) { this.limits = JSON.parse(r.stdout); cx.notify(); }
+        if (r.code === 0) {
+          this.limits = JSON.parse(r.stdout);
+          setShared("prodsovet.claude-credits", this.limits.claude?.credits ?? null);
+          cx.notify();
+        }
       } catch (_e) { /* keep the last numbers */ }
     });
+  }
+  refreshUsage(cx) {
+    refreshUsage(cx, spaces().find(s => s.active)?.machine ?? null);
+  }
+  usageStrip(t, machine) {
+    const rows = shared(usageKey(machine))?.rows;
+    const label = rows?.length ? `CLI usage: ${rows.map(row => `${row.name} ${row.count != null ? row.detail : usageSummary(row)}`.trim()).join(", ")}` : "CLI usage";
+    return usageButton("cli-usage", label, this.usageFocus, () => openUsage(machine)).tooltip(label).flex_none().h_full().pl(9).border_l(1).border_color(t.border)
+      .gap(9).text_color(t.foreground).hover(s => s.bg(t.hover))
+      .when(this.usageFocus.is_focused(), el => el.bg(t.hover).border_color(t.accent))
+      .when(Boolean(rows?.length), el => el.child(div().text_color(t.muted).child("Used")))
+      .children(rows?.length ? rows.map(row => {
+        const value = usageSummary(row);
+        return h_flex().flex_none().items_center().gap(4).child(usageIcon(row.key, 14))
+          .when(Boolean(value), el => el.child(value));
+      }) : [div().flex_none().child("USAGE")]);
   }
   limit(t, label, src, tip = null) {
     const parts = [];
@@ -268,7 +342,8 @@ class Status {
       .when(Boolean(this.limits?.antigravity), el => el.child(this.limit(t, "AGY", this.limits.antigravity, "Antigravity")))
       .child(div().flex_1().min_w(0))
       .child(div().id("palette").flex_none().text_color(t.dim).hover((s) => s.text_color(t.foreground))
-        .on_click(() => run("app.palette")).child(this.hint()));
+        .on_click(() => run("app.palette")).child(this.hint()))
+      .child(this.usageStrip(t, space?.machine ?? null));
   }
 }
 
@@ -317,6 +392,112 @@ class Zoo {
   }
 }
 
+function countdown(sec) {
+  const mins = Math.ceil((sec * 1000 - Date.now()) / 60000);
+  if (!sec || mins <= 0) return "";
+  if (mins >= 1440) return `${Math.floor(mins / 1440)}d ${Math.floor(mins / 60) % 24}h`;
+  return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
+}
+
+function openUsage(machine) {
+  const count = shared(usageKey(machine))?.rows?.length ?? programs.length;
+  const {width, height, listHeight, list, detail} = usagePositions(globalThis.window.viewport_size(), settings().zoom ?? 1, count);
+  openOverlay({ mod: "prodsovet", kind: "popup", frame: "none", width, height: listHeight, at: list,
+    props: { role: "cli-usage", machine, detail, width, height } });
+}
+
+class CliUsage {
+  init(_p, cx) {
+    this.machine = props()?.machine ?? null;
+    cx.timer.every(30000, cx => cx.notify());
+    if (props().role === "usage-detail") {
+      if (!shared(props().selection)) closeOverlay(props().overlay);
+      return;
+    }
+    this.selection = `usage.selection:${props().overlay}`;
+    this.detail = shared(`${this.selection}.window`);
+    this.selected = shared(this.selection);
+    this.refreshFocus = cx.focus_handle();
+    this.focus = programs.map(() => cx.focus_handle());
+  }
+  select(key) {
+    if (this.selected === key) return;
+    this.selected = key;
+    setShared(this.selection, key);
+    if (this.detail) return;
+    const { width, height, detail } = props();
+    this.detail = openOverlay({ mod: "prodsovet", kind: "window", frame: "none", width, height, at: detail,
+      props: { role: "usage-detail", machine: this.machine, selection: this.selection, width } });
+    setShared(`${this.selection}.window`, this.detail);
+  }
+  close() {
+    if (this.detail) {
+      closeOverlay(this.detail);
+      setShared(this.selection, null);
+      setShared(`${this.selection}.window`, null);
+    }
+  }
+  render() {
+    const t = theme(), state = shared(usageKey(this.machine));
+    const rows = state?.rows ?? [];
+    const bar = (used, width) => div().w(width).h(5).flex_none().rounded_full().bg(t.input)
+      .child(div().w(width * Math.max(0, Math.min(100, used)) / 100).h(5).rounded_full().bg(t.accent));
+    const panel = v_flex().w_full().min_h(0).text_color(t.foreground)
+      .bg(t.popover ?? t.chrome).border_1().border_color(t.border);
+    if (props().role === "usage-detail") {
+      const key = shared(props().selection);
+      const selected = rows.find(row => row.key === key);
+      const anchor = v_flex().size_full().justify_end();
+      if (!selected) return anchor.child(panel.p(14).child("Usage unavailable"));
+      const detail = panel.h_auto().max_h_full().overflow_y_scroll().p(14).gap(10).text_size(12);
+      const age = Math.floor((Date.now() - selected.updated) / 60000);
+      detail.child(h_flex().items_center().gap(7).child(usageIcon(selected.key, 16))
+        .child(div().flex_1().font_semibold().text_size(14).child(selected.name))
+        .child(div().text_color(t.muted).child(state.pending ? "Refreshing…" : selected.updated ? age > 0 ? `Updated ${age}m ago` : "Updated just now" : "")))
+        .when(Boolean(selected.detail), el => el.child(div().truncate().child(selected.detail)));
+      for (const w of selected.windows ?? []) {
+        if (w.resets && w.resets <= Date.now() / 1000) continue;
+        const left = countdown(w.resets);
+        const value = Number.isFinite(w.used) ? `${w.value ? w.value + " · " : ""}${w.used}%` : w.value;
+        detail.child(h_flex().gap(5).child(w.label === "AIC" ? "Your usage" : w.label)
+          .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(left ? `resets in ${left}` : "")).child(value));
+        if (Number.isFinite(w.used)) detail.child(bar(w.used, props().width - 34));
+        if (w.comparison) detail.child(w.comparison);
+      }
+      const credits = !this.machine && selected.key === "claude" && shared("prodsovet.claude-credits");
+      if (credits?.used != null) {
+        detail.child("Usage credits")
+          .child(bar(credits.used, props().width - 34))
+          .child(h_flex().text_color(t.muted).child(div().flex_1().child(credits.label)).child(`${credits.used}% used`));
+      }
+      return anchor.child(detail);
+    }
+    return panel.h_full().overflow_y_scrollbar()
+      .child(h_flex().h(42).flex_none().px(13).gap(8).items_center().border_b(1).border_color(t.border)
+        .child(div().text_size(14).font_semibold().child("Usage"))
+        .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.muted).child(this.machine ?? "Local machine"))
+        .child(usageButton("cli-usage-refresh", "Refresh usage", this.refreshFocus, (_e, cx) => refreshUsage(cx, this.machine, true)).tooltip("Refresh usage")
+          .size(26).justify_center().text_color(t.muted).hover(s => s.text_color(t.foreground))
+          .when(this.refreshFocus.is_focused(), el => el.bg(t.hover).text_color(t.foreground))
+          .child(svg("mods/prodsovet/art/px/refresh.svg").size(15))))
+      .when(!rows.length || state?.failed, el => el.child(div().p(12).text_size(12).child(state?.pending ? "Reading usage…" : state?.failed ? "Refresh failed" : "No supported CLIs found.")))
+      .children(rows.map((row, index) => {
+        const w = primaryWindow(row), plan = row.plan ? ` · ${row.plan[0].toUpperCase()}${row.plan.slice(1)}` : "";
+        const select = () => this.select(row.key);
+        const focus = this.focus[index];
+        return usageButton(`usage-${row.key}`, `${row.name}${plan} ${usageSummary(row)}`, focus, select)
+          .on_hover(over => { if (over) select(); })
+          .h(40).flex_none().px(12).gap(7).text_size(12).rounded(radius(7))
+          .when(this.selected === row.key, el => el.bg(t.hover))
+          .when(focus.is_focused(), el => el.border_1().border_color(t.accent))
+          .child("‹").child(usageIcon(row.key, 16)).child(div().flex_1().min_w(0).truncate().child(row.name + plan))
+          .when(Boolean(w?.resets), el => el.child(div().text_size(11).text_color(t.muted).child(countdown(w.resets))))
+          .when(Number.isFinite(w?.used), el => el.child(bar(w.used, 30)))
+          .child(div().flex_none().min_w(38).text_right().child(usageSummary(row)));
+      }));
+  }
+}
+
 class SidebarFooter {
   render() {
     const t = theme(), collapsed = narrow();
@@ -333,7 +514,7 @@ class SidebarFooter {
   }
 }
 
-const ROLES = { "sidebar-footer": SidebarFooter, "project-group-menu": ProjectGroupMenu, tabs: Tabs, "new-menu": NewMenu, "tab-menu": TabMenu, "sub-menu": SubAgentMenu, toast: Toast, zoo: Zoo, brand: Brand, agents: Agents, projects: Agents, "open-project": OpenProject, spaces: Spaces, picker: Picker, changes: Changes, github: GitHub, issues: Issues, pane: PaneHead, status: Status };
+const ROLES = { "cli-usage": CliUsage, "usage-detail": CliUsage, "sidebar-footer": SidebarFooter, "project-group-menu": ProjectGroupMenu, tabs: Tabs, "new-menu": NewMenu, "tab-menu": TabMenu, "sub-menu": SubAgentMenu, toast: Toast, zoo: Zoo, brand: Brand, agents: Agents, projects: Agents, "open-project": OpenProject, spaces: Spaces, picker: Picker, changes: Changes, github: GitHub, issues: Issues, pane: PaneHead, status: Status };
 
 export default class ProdSovet extends View {
   init(p, cx) {
