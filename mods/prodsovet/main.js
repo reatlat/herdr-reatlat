@@ -7,7 +7,7 @@ import { appearance, fontSize, metric, radius, style, labelFont, brandFont, adva
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, panes, props, run, theme, home, layout, window, shared, setShared, spaces, keys, focused, exec, appHome, closeOverlay, settings, terminals, nextCommand, openOverlay } from "herdr";
+import { agents, panes, props, run, theme, home, layout, window, shared, setShared, spaces, keys, focused, exec, appHome, closeOverlay, settings, terminals, nextCommand, openOverlay, updates } from "herdr";
 import { conversationTitle, watchConversationTitles } from "./antigravity-titles.js";
 import { panePalette, styledLayout, withTerminal } from "./palette.js";
 import OpenProject from "./open-project.js";
@@ -317,7 +317,23 @@ class Zoo {
   }
 }
 
-const ROLES = { "project-group-menu": ProjectGroupMenu, tabs: Tabs, "new-menu": NewMenu, "tab-menu": TabMenu, "sub-menu": SubAgentMenu, toast: Toast, zoo: Zoo, brand: Brand, agents: Agents, projects: Agents, "open-project": OpenProject, spaces: Spaces, picker: Picker, changes: Changes, github: GitHub, issues: Issues, pane: PaneHead, status: Status };
+class SidebarFooter {
+  render() {
+    const t = theme(), collapsed = narrow();
+    const { app, mode } = updates();
+    const dot = div().size(6).rounded_full().bg(t.accent);
+    return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).px(8).pt(4).text_size(13)
+      .when(collapsed, el => el.px(0).items_center())
+      .child(h_flex().id("settings").h(28).px(8).gap(9).items_center().rounded(radius(8))
+        .when(collapsed, el => el.relative().w(32).px(0).justify_center().tooltip("Settings"))
+        .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
+        .on_click(() => run("app.settings")).child(svg("mods/workspace-chrome/settings.svg").size(14))
+        .when(!collapsed, el => el.child("Settings"))
+        .when(Boolean(app.ready || (app.available && !(mode === "auto" && app.downloading))), el => el.child(collapsed ? dot.absolute().top(5).right(6) : dot)));
+  }
+}
+
+const ROLES = { "sidebar-footer": SidebarFooter, "project-group-menu": ProjectGroupMenu, tabs: Tabs, "new-menu": NewMenu, "tab-menu": TabMenu, "sub-menu": SubAgentMenu, toast: Toast, zoo: Zoo, brand: Brand, agents: Agents, projects: Agents, "open-project": OpenProject, spaces: Spaces, picker: Picker, changes: Changes, github: GitHub, issues: Issues, pane: PaneHead, status: Status };
 
 export default class ProdSovet extends View {
   init(p, cx) {

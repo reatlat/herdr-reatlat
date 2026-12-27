@@ -54,6 +54,10 @@ class InstallTests(unittest.TestCase):
         installer.install(self.home, apply=True)
         self.assertTrue((self.home / 'mods/prodsovet/main.js').exists())
         layout = json.loads((self.home / 'layouts/DarkPhoenix.json').read_text())
+        sidebar = next(c for c in layout['children'] if c['id'] == 'sidebar')
+        footer = next(c for c in sidebar['children'] if c['id'] == 'sidebar-footer')
+        self.assertEqual(footer['content'],
+                         {'mod': 'prodsovet', 'props': {'role': 'sidebar-footer'}})
         self.assertFalse((self.home / 'layouts/PA-Light.json').exists())
         self.assertFalse(any((self.home / 'themes').glob('PA-Light-*.json')))
         self.assertTrue((self.home / 'themes/DarkPhoenix-OLED.json').is_file())

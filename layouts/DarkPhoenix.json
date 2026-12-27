@@ -45,13 +45,13 @@
           "id": "sidebar-footer",
           "type": "block",
           "content": {
-            "mod": "workspace-chrome",
+            "mod": "prodsovet",
             "props": {
-              "footer": true
+              "role": "sidebar-footer"
             }
           },
           "size": {
-            "px": 69
+            "px": 33
           }
         }
       ],
