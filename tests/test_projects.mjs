@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('..',import.meta.url));
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'herdr-projects-'));
 const plain=x=>JSON.parse(JSON.stringify(x));
-const state=new Map([['layout','PA-Advanced'],['ui.lang','ru']]);
+const state=new Map([['layout','DarkPhoenix'],['ui.lang','ru']]);
 const storage=new Map(), calls=[], pending=[];
 let sp=[], ps=[], ts=[], ag=[], pr={role:'projects'}, width=341, order=[], machineList=[{name:null,layout:'ready'}], agentHosts=[], picker=async()=>null;
 let execFixture=null, folderConfig=null;
@@ -588,7 +588,7 @@ try {
    dialog.choice='codex';dialog.machine('server',cx);await flush();execFixture=null;assert.equal(dialog.choice,'terminal');assert.equal(dialog.path,'/home/remote');assert.equal(agentHosts.at(-1),'server');
    const remote=dialog.render();assert.ok(!byId(remote,'project-browse'));assert.ok(byId(remote,'project-open'));machineList.pop();pr={role:'projects'};
  });
- await test('PA-Advanced cards offer no pinning and old pins do not reorder a checkout',()=>{
+ await test('DarkPhoenix cards offer no pinning and old pins do not reorder a checkout',()=>{
    ag.find(a=>a.address==='a2').pinned=true;tree=owner.render(cx);
    byId(tree,'ag-a1').events.on_hover(true,cx);tree=owner.render(cx);
    assert.equal(nodes(tree).filter(n=>String(n.attrs.id).startsWith('pin-')).length,0);

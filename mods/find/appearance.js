@@ -256,7 +256,7 @@ export const allProfiles = {
       }
     }
   },
-  "PA-Advanced": {
+  "DarkPhoenix": {
     "fonts": {
       "ui": "Avenir Next",
       "terminal": "JetBrains Mono",
@@ -406,8 +406,8 @@ export const allProfiles = {
         "dayWorking": "#38754c"
       }
     },
-    "darkThemeName": "PA-Advanced-Night",
-    "lightTheme": "PA-Advanced-Day",
+    "darkThemeName": "DarkPhoenix-night",
+    "lightTheme": "DarkPhoenix-day",
     "darkTheme": {
       "background": "#050705",
       "foreground": "#c9ccc5",
@@ -543,7 +543,7 @@ export const allProfiles = {
   }
 };
 // Earlier layout names (0.3 and a short-lived 0.4 draft), still recognized while an old install is around.
-const FORMER = { "ProdAdvice": "PA-Light", "ProdAdvice2": "PA-Advanced", "ProdAdvice-Light": "PA-Light", "ProdAdvice-Advanced": "PA-Advanced" };
+const FORMER = { "PA-Advanced": "DarkPhoenix", "ProdAdvice": "PA-Light", "ProdAdvice2": "DarkPhoenix", "ProdAdvice-Light": "PA-Light", "ProdAdvice-Advanced": "DarkPhoenix" };
 export function profileName() {
   const name = FORMER[shared("layout")] ?? shared("layout");
   return Object.prototype.hasOwnProperty.call(allProfiles, name) ? name : "PA-Light";
@@ -552,7 +552,7 @@ export function appearance(name = profileName()) {
   return allProfiles[FORMER[name] ?? name] ?? allProfiles["PA-Light"];
 }
 // The full layout: project tree, GitHub panel and the agency look.
-export const advanced = () => profileName() === "PA-Advanced";
+export const advanced = () => profileName() === "DarkPhoenix";
 function value(group, key) {
   const result = key.split(".").reduce((node, part) => node?.[part], appearance()[group]);
   if (typeof result !== "number" || !Number.isFinite(result)) throw new Error(`Unknown appearance ${group}: ${key}`);

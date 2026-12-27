@@ -1,4 +1,4 @@
-# ProdAdvice Advanced (PA-Advanced)
+# DarkPhoenix
 
 **Every agent, under its project.**
 
@@ -6,11 +6,11 @@ A layout for the [Herdr](https://github.com/herdrdev/herdr-app) desktop app: pro
 worktrees and agent sessions in one sidebar tree, and your files, Git, GitHub and Issues
 beside the terminal. The interface is in English.
 
-![Illustration of PA-Advanced with fictional data, not a screenshot](preview.png)
+![Illustration of DarkPhoenix with fictional data, not a screenshot](preview.png)
 
 ## Project groups
 
-In PA-Advanced, click a machine heading to collapse or expand its projects. Right-click the heading to create a group. Use a project's `…` button to move it to a group or ungroup it. Use the group's `…` button to rename or remove it. Removing a group keeps its projects in the sidebar. Groups never move checkouts or close terminals.
+In DarkPhoenix, click a machine heading to collapse or expand its projects. Right-click the heading to create a group. Use a project's `…` button to move it to a group or ungroup it. Use the group's `…` button to rename or remove it. Removing a group keeps its projects in the sidebar. Groups never move checkouts or close terminals.
 
 To seed a group with existing checkouts before opening them, create `~/.config/herdr-app/project-folders.json`:
 
@@ -31,13 +31,12 @@ You need macOS, Herdr (opened at least once), Git, `python3` and `rg`
 agent:
 
 ```text
-Install the Herdr layout PA-Advanced from https://github.com/Dan4eck/herdr-prodsovet
-at tag v0.7.0. Clone that tag, read ACCESS.md and tell me what the mods run and read.
+Install the Herdr layout DarkPhoenix from this checkout. Read ACCESS.md and tell me what the mods run and read.
 Run `python3 install.py` on macOS or `py install.py` on Windows (a dry run, it writes
 nothing) and show me the plan. After I agree, run it again with --apply, without
 --with-limits. If a name or a key is already taken, stop and ask me. Then run
 `herdr-app check` on each of the five installed mods and switch with:
-herdr-app do layout.switch --name PA-Advanced
+herdr-app do layout.switch --name DarkPhoenix
 ```
 
 Please use this prompt rather than the **Copy** line in the Gallery: that line points at
@@ -50,23 +49,17 @@ the thumbnails, the keys and the update receipt.
 macOS:
 
 ```sh
-git clone https://github.com/Dan4eck/herdr-prodsovet
-cd herdr-prodsovet
-git checkout v0.7.0
 python3 install.py           # the plan; writes nothing
 python3 install.py --apply
-herdr-app do layout.switch --name PA-Advanced
+herdr-app do layout.switch --name DarkPhoenix
 ```
 
 Windows 10/11 x64, in PowerShell, with [Python 3](https://www.python.org/downloads/):
 
 ```powershell
 winget install BurntSushi.ripgrep.MSVC   # if rg is missing; then restart Herdr
-git clone https://github.com/Dan4eck/herdr-prodsovet
-cd herdr-prodsovet
-git checkout v0.7.0
 py install.py --apply
-herdr-app do layout.switch --name PA-Advanced
+herdr-app do layout.switch --name DarkPhoenix
 ```
 
 The Windows port has been there since v0.5.0, but v0.7.0 itself was not run natively on
@@ -127,10 +120,9 @@ default. They cover Claude, Codex and Antigravity; on macOS the Claude source re
 Claude Code's token from your Keychain and the Antigravity source runs your `agy`, so
 read ACCESS.md before turning them on.
 
-## PA-Light
+## OLED theme
 
-The package also installs PA-Light, with the original look: separate Spaces and Workshop
-panels, rounded panes, Files and Changes at the right. New things come to PA-Advanced.
+In Settings > Look, select DarkPhoenix-OLED for pure black and amber highlights without changing the layout.
 
 ## Update and remove
 

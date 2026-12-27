@@ -22,16 +22,17 @@ let count=0;
 function test(name,fn){fn();console.log(`ok ${++count} - ${name}`);}
 test('unknown layouts keep compatible defaults',()=>{active='main';assert.equal(a.profileName(),'PA-Light');assert.equal(a.fontSize('files.body'),13);});
 test('former layout names (0.3) still pick their renamed profile',()=>{
- active='ProdAdvice2';assert.equal(a.profileName(),'PA-Advanced');assert.equal(a.advanced(),true);
+ active='PA-Advanced';assert.equal(a.profileName(),'DarkPhoenix');assert.equal(a.advanced(),true);
+ active='ProdAdvice2';assert.equal(a.profileName(),'DarkPhoenix');assert.equal(a.advanced(),true);
  active='ProdAdvice';assert.equal(a.profileName(),'PA-Light');assert.equal(a.advanced(),false);
- active='PA-Advanced';assert.equal(a.advanced(),true);assert.equal(a.appearance().darkThemeName,'PA-Advanced-Night');
+ active='DarkPhoenix';assert.equal(a.advanced(),true);assert.equal(a.appearance().darkThemeName,'DarkPhoenix-night');
  active='PA-Light';
 });
 test('profiles own independent typography and palette objects',()=>{
- const x=JSON.parse(JSON.stringify(a.appearance('PA-Light'))),y=JSON.parse(JSON.stringify(a.appearance('PA-Advanced')));
- assert.equal(x.lightTheme,'PA-Light-Day');assert.equal(y.lightTheme,'PA-Advanced-Day');
+ const x=JSON.parse(JSON.stringify(a.appearance('PA-Light'))),y=JSON.parse(JSON.stringify(a.appearance('DarkPhoenix')));
+ assert.equal(x.lightTheme,'PA-Light-Day');assert.equal(y.lightTheme,'DarkPhoenix-day');
  assert.equal(x.lightPalette.background,'#f7f9f4');assert.notEqual(y.lightPalette.background,x.lightPalette.background);
- assert.notEqual(a.appearance('PA-Light').text,a.appearance('PA-Advanced').text);
+ assert.notEqual(a.appearance('PA-Light').text,a.appearance('DarkPhoenix').text);
 });
 test('classic profile without a style block keeps the original drawing style',()=>{
  active='PA-Light';assert.equal(a.appearance().style,undefined);
@@ -40,39 +41,39 @@ test('classic profile without a style block keeps the original drawing style',()
 });
 test('agent accents follow the profile and the light/dark mode',()=>{
  active='PA-Light';assert.equal(a.agentAccent('claude'),null);assert.equal(a.style('agency'),false);
- active='PA-Advanced';const own=a.appearance().style.agentAccents;
+ active='DarkPhoenix';const own=a.appearance().style.agentAccents;
  dark=true;assert.equal(a.agentAccent('claude'),own.claude.dark);assert.equal(a.agentAccent('unknown-kind'),own.other.dark);
  dark=false;assert.equal(a.agentAccent('codex'),own.codex.light);dark=true;
 });
 test('second profile owns its drawing style without touching classic',()=>{
- active='PA-Advanced';const own=a.appearance().style;
+ active='DarkPhoenix';const own=a.appearance().style;
  assert.equal(a.radius(7),7*own.radiusScale);assert.equal(a.labelFont(),own.labelFont==='mono'?a.appearance().fonts.mono:null);
  own.radiusScale=0.5;assert.equal(a.radius(8),4);
  active='PA-Light';assert.equal(a.radius(8),8);
  assert.throws(()=>a.style('missing'),/Unknown appearance style/);
 });
 test('changing the second profile does not change classic typography or colors',()=>{
- const second=a.appearance('PA-Advanced');second.text.files.body=17;second.brandColors.dark='#123456';
- active='PA-Advanced';assert.equal(a.fontSize('files.body'),17);assert.equal(a.appearance().brandColors.dark,'#123456');
+ const second=a.appearance('DarkPhoenix');second.text.files.body=17;second.brandColors.dark='#123456';
+ active='DarkPhoenix';assert.equal(a.fontSize('files.body'),17);assert.equal(a.appearance().brandColors.dark,'#123456');
  active='PA-Light';assert.equal(a.fontSize('files.body'),13);assert.equal(a.appearance().brandColors.dark,'#7d9a72');
 });
 test('changing classic does not change second typography',()=>{
- active='PA-Advanced';const own=a.fontSize('files.meta');
+ active='DarkPhoenix';const own=a.fontSize('files.meta');
  a.appearance('PA-Light').text.files.meta=22;assert.equal(a.fontSize('files.meta'),own);assert.notEqual(own,22);
 });
 test('agent tint uses the active profile and respects an overriding theme',()=>{
- active='PA-Advanced';a.appearance().agentPalettes.codex.background='#123456';
+ active='DarkPhoenix';a.appearance().agentPalettes.codex.background='#123456';
  assert.equal(p.paletteFor({app:'codex'}).background,'#123456');
- assert.equal(p.enabled({theme:{dark:'PA-Advanced-Night'}},true),true);
+ assert.equal(p.enabled({theme:{dark:'DarkPhoenix-night'}},true),true);
  assert.equal(p.enabled({theme:{dark:'graphite'}},true),false);
  active='PA-Light';assert.equal(p.paletteFor({app:'codex'}).background,'#090b0e');
 });
 test('disabling second-profile tints leaves classic enabled',()=>{
- active='PA-Advanced';a.appearance().agentTints=false;assert.equal(p.enabled({theme:'PA-Advanced-Night'},true),false);
+ active='DarkPhoenix';a.appearance().agentTints=false;assert.equal(p.enabled({theme:'DarkPhoenix-night'},true),false);
  active='PA-Light';assert.equal(p.enabled({theme:'PA-Light-Night'},true),true);
 });
 test('Google pane colors follow focus and theme in both layouts',()=>{
- for(const layout of ['PA-Light','PA-Advanced']){
+ for(const layout of ['PA-Light','DarkPhoenix']){
   active=layout;
   const profile=a.appearance(), google=profile.agentPalettes.google;
   const previous=profile.agentTints;profile.agentTints=true;

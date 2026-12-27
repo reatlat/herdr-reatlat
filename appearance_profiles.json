@@ -256,7 +256,7 @@
         }
       }
     },
-    "PA-Advanced": {
+    "DarkPhoenix": {
       "fonts": {
         "ui": "Avenir Next",
         "terminal": "JetBrains Mono",
@@ -406,8 +406,8 @@
           "dayWorking": "#38754c"
         }
       },
-      "darkThemeName": "PA-Advanced-Night",
-      "lightTheme": "PA-Advanced-Day",
+      "darkThemeName": "DarkPhoenix-night",
+      "lightTheme": "DarkPhoenix-day",
       "darkTheme": {
         "background": "#050705",
         "foreground": "#c9ccc5",

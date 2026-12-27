@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Compile independent appearance profiles into native themes/layouts and mod helpers."""
 import argparse
-import copy
 import json
 import math
 from pathlib import Path
@@ -30,7 +29,7 @@ def generated(profiles):
 import { shared, settings } from "herdr";
 export const allProfiles = ''' + json.dumps(profiles, ensure_ascii=False, indent=2) + ''';
 // Earlier layout names (0.3 and a short-lived 0.4 draft), still recognized while an old install is around.
-const FORMER = { "ProdAdvice": "PA-Light", "ProdAdvice2": "PA-Advanced", "ProdAdvice-Light": "PA-Light", "ProdAdvice-Advanced": "PA-Advanced" };
+const FORMER = { "PA-Advanced": "DarkPhoenix", "ProdAdvice": "PA-Light", "ProdAdvice2": "DarkPhoenix", "ProdAdvice-Light": "PA-Light", "ProdAdvice-Advanced": "DarkPhoenix" };
 export function profileName() {
   const name = FORMER[shared("layout")] ?? shared("layout");
   return Object.prototype.hasOwnProperty.call(allProfiles, name) ? name : "PA-Light";
@@ -39,7 +38,7 @@ export function appearance(name = profileName()) {
   return allProfiles[FORMER[name] ?? name] ?? allProfiles["PA-Light"];
 }
 // The full layout: project tree, GitHub panel and the agency look.
-export const advanced = () => profileName() === "PA-Advanced";
+export const advanced = () => profileName() === "DarkPhoenix";
 function value(group, key) {
   const result = key.split(".").reduce((node, part) => node?.[part], appearance()[group]);
   if (typeof result !== "number" || !Number.isFinite(result)) throw new Error(`Unknown appearance ${group}: ${key}`);
@@ -69,8 +68,8 @@ def validate(config):
     if config.get('version') != 1:
         raise ValueError('Unsupported profile format')
     profiles = config['profiles']
-    if set(profiles) != {'PA-Light', 'PA-Advanced'}:
-        raise ValueError('Expected independent PA-Light and PA-Advanced profiles')
+    if set(profiles) != {'PA-Light', 'DarkPhoenix'}:
+        raise ValueError('Expected independent PA-Light and DarkPhoenix profiles')
     for name, p in profiles.items():
         if not re.fullmatch(r'[A-Za-z0-9_-]+', name):  # Herdr refuses spaces in key sections
             raise ValueError('Unsafe layout name')
@@ -129,7 +128,7 @@ def validate(config):
     # to the other profile and accidentally couple their appearances.
     def shape(obj):
         return {k: shape(v) for k, v in obj.items() if k not in ('lightPalette', 'style')} if isinstance(obj, dict) else None
-    if shape(profiles['PA-Light']) != shape(profiles['PA-Advanced']):
+    if shape(profiles['PA-Light']) != shape(profiles['DarkPhoenix']):
         raise ValueError('Profiles must have the same complete schema')
     owned = set(profiles)
     for p in profiles.values():
@@ -153,19 +152,18 @@ def plan(home, config_path=None):
         if not folder.is_dir():
             raise ValueError(f'Missing mod directory: {mod}')
         result[folder / 'appearance.js'] = helper
-    base = json.loads((home / 'layouts/PA-Light.json').read_text(encoding='utf-8'))
-    for name, p in profiles.items():
-        path = home / 'layouts' / (name + '.json')
-        layout = json.loads(path.read_text(encoding='utf-8')) if path.exists() else copy.deepcopy(base)
-        layout.update(ui_font=p['fonts']['ui'], font=p['fonts']['terminal'], font_size=p['fonts']['terminalSize'],
-                      theme={'light': p['lightTheme'], 'dark': p['darkThemeName']}, preview=p['preview'])
-        result[path] = json.dumps(layout, ensure_ascii=False, indent=2) + '\n'
-        result[home / 'themes' / (p['darkThemeName'] + '.json')] = json.dumps(p['darkTheme'], indent=2) + '\n'
-        if p.get('lightPalette') is not None:
-            result[home / 'themes' / (p['lightTheme'] + '.json')] = json.dumps(p['lightPalette'], indent=2) + '\n'
+    name = 'DarkPhoenix'
+    p = profiles[name]
+    path = home / 'layouts' / (name + '.json')
+    layout = json.loads(path.read_text(encoding='utf-8'))
+    layout.update(ui_font=p['fonts']['ui'], font=p['fonts']['terminal'], font_size=p['fonts']['terminalSize'],
+                  theme={'light': p['lightTheme'], 'dark': p['darkThemeName']}, preview=p['preview'])
+    result[path] = json.dumps(layout, ensure_ascii=False, indent=2) + '\n'
+    result[home / 'themes' / (p['darkThemeName'] + '.json')] = json.dumps(p['darkTheme'], indent=2) + '\n'
+    if p.get('lightPalette') is not None:
+        result[home / 'themes' / (p['lightTheme'] + '.json')] = json.dumps(p['lightPalette'], indent=2) + '\n'
     keys_path = home / 'keys.json'
     keys = json.loads(keys_path.read_text(encoding='utf-8'))
-    keys.setdefault('layout:PA-Advanced', copy.deepcopy(keys['layout:PA-Light']))
     result[keys_path] = json.dumps(keys, ensure_ascii=False, indent=2) + '\n'
     return result
 

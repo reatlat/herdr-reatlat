@@ -14,13 +14,7 @@
   "mod:file-tab": {
     "ctrl-s": "file-tab.save"
   },
-  "layout:PA-Light": {
-    "ctrl-shift-t": "prodsovet.new-terminal",
-    "ctrl-t": "prodsovet.new-terminal",
-    "ctrl-shift-o": "prodsovet.split-right",
-    "ctrl-shift-e": "prodsovet.split-down"
-  },
-  "layout:PA-Advanced": {
+  "layout:DarkPhoenix": {
     "ctrl-shift-t": "prodsovet.new-terminal",
     "ctrl-t": "prodsovet.new-terminal",
     "ctrl-shift-o": "prodsovet.split-right",

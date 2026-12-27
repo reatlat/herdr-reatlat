@@ -53,14 +53,17 @@ class InstallTests(unittest.TestCase):
         (self.home / 'shared.json').write_text('{"private":"keep"}')
         installer.install(self.home, apply=True)
         self.assertTrue((self.home / 'mods/prodsovet/main.js').exists())
-        layout = json.loads((self.home / 'layouts/PA-Light.json').read_text())
+        layout = json.loads((self.home / 'layouts/DarkPhoenix.json').read_text())
+        self.assertFalse((self.home / 'layouts/PA-Light.json').exists())
+        self.assertFalse(any((self.home / 'themes').glob('PA-Light-*.json')))
+        self.assertTrue((self.home / 'themes/DarkPhoenix-OLED.json').is_file())
         self.assertTrue((self.home / layout['preview']).is_file())
-        self.assertIn('layout:PA-Light', json.loads((self.home / 'keys.json').read_text()))
+        self.assertNotIn('layout:PA-Light', json.loads((self.home / 'keys.json').read_text()))
         self.assertFalse((self.home / 'layouts/prodsovet.json').exists())
-        self.assertTrue((self.home / 'layouts/PA-Advanced.json').is_file())
-        self.assertTrue((self.home / 'themes/PA-Advanced-Night.json').is_file())
-        self.assertTrue((self.home / 'themes/PA-Advanced-Day.json').is_file())
-        self.assertIn('layout:PA-Advanced', json.loads((self.home / 'keys.json').read_text()))
+        self.assertTrue((self.home / 'layouts/DarkPhoenix.json').is_file())
+        self.assertTrue((self.home / 'themes/DarkPhoenix-night.json').is_file())
+        self.assertTrue((self.home / 'themes/DarkPhoenix-day.json').is_file())
+        self.assertIn('layout:DarkPhoenix', json.loads((self.home / 'keys.json').read_text()))
         self.assertTrue((self.home / 'appearance_profiles.json').is_file())
         self.assertTrue((self.home / 'sync_appearance.py').is_file())
         self.assertFalse((self.home / 'mods/prodsovet/limits.local.json').exists())
@@ -148,7 +151,7 @@ class InstallTests(unittest.TestCase):
         self.assertEqual((self.home / 'mods/prodsovet/main.js').read_bytes(), (ROOT / 'mods/prodsovet/main.js').read_bytes())
         keys = json.loads((self.home / 'keys.json').read_text())
         self.assertNotIn('layout:ProdAdvice2', keys)
-        self.assertIn('layout:PA-Advanced', keys)
+        self.assertIn('layout:DarkPhoenix', keys)
         self.assertEqual(keys['global']['cmd-z'], 'custom')
         receipt = json.loads((self.home / installer.RECEIPT).read_text())
         self.assertEqual(receipt['version'], installer.MANIFEST['version'])
@@ -181,7 +184,7 @@ class InstallTests(unittest.TestCase):
 
     def test_update_keeps_layouts_herdr_wrote_into(self):
         installer.install(self.home, apply=True)
-        p = self.home / 'layouts/PA-Advanced.json'
+        p = self.home / 'layouts/DarkPhoenix.json'
         p.write_text(p.read_text().replace('"active": "files"', '"active": "changes"'))
         mine = p.read_text()
         installer.update(self.home, apply=True)
@@ -191,17 +194,17 @@ class InstallTests(unittest.TestCase):
     def test_update_takes_a_changed_package_layout_and_keeps_the_old_one(self):
         installer.install(self.home, apply=True)
         receipt = json.loads((self.home / installer.RECEIPT).read_text())
-        receipt['files']['layouts/PA-Advanced.json'] = installer.digest(b'an older package layout')
+        receipt['files']['layouts/DarkPhoenix.json'] = installer.digest(b'an older package layout')
         (self.home / installer.RECEIPT).write_text(json.dumps(receipt))
-        p = self.home / 'layouts/PA-Advanced.json'
+        p = self.home / 'layouts/DarkPhoenix.json'
         p.write_text('{"window": "state"}')
         installer.update(self.home, apply=True)
-        self.assertEqual(p.read_bytes(), (ROOT / 'layouts/PA-Advanced.json').read_bytes())
+        self.assertEqual(p.read_bytes(), (ROOT / 'layouts/DarkPhoenix.json').read_bytes())
         self.assertEqual(p.with_name(p.name + '.before-update').read_text(), '{"window": "state"}')
 
     def test_uninstall_is_not_blocked_by_layout_window_state(self):
         installer.install(self.home, apply=True)
-        p = self.home / 'layouts/PA-Light.json'; p.write_text('{"window": "state"}')
+        p = self.home / 'layouts/DarkPhoenix.json'; p.write_text('{"window": "state"}')
         installer.uninstall(self.home, apply=True)
         self.assertFalse(p.exists())
 
@@ -380,7 +383,7 @@ class LimitsTests(unittest.TestCase):
         sync.validate(json.loads(json.dumps(config)))
         for bad in ({'unknown': 1}, {'radiusScale': -1}, {'labelFont': 'serif'}, {'brandChip': 'yes'}):
             broken = json.loads(json.dumps(config))
-            broken['profiles']['PA-Advanced']['style'] = bad
+            broken['profiles']['DarkPhoenix']['style'] = bad
             with self.assertRaises(ValueError):
                 sync.validate(broken)
 

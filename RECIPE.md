@@ -1,24 +1,22 @@
-# ProdAdvice Advanced (PA-Advanced)
+# DarkPhoenix
 
-Every agent, under its project. Projects, worktrees and agent sessions share one sidebar tree, and each agent has an animated pixel mascot that works, waits for you or rests. Beside the terminal: file tabs with an editor and Markdown preview, project search, Git Changes, GitHub and Issues. Drag a file into a terminal to paste its path. Fork a Claude Code or Codex conversation with one key. English interface. macOS, plus a Windows port. The layout is PA-Advanced.
+Every agent, under its project. Projects, worktrees and agent sessions share one sidebar tree, and each agent has an animated pixel mascot that works, waits for you or rests. Beside the terminal: file tabs with an editor and Markdown preview, project search, Git Changes, GitHub and Issues. Drag a file into a terminal to paste its path. Fork a Claude Code or Codex conversation with one key. English interface. macOS, plus a Windows port. The layout is DarkPhoenix.
 
-![Illustration of PA-Advanced with fictional data](preview.png)
+![Illustration of DarkPhoenix with fictional data](preview.png)
 
-**Adding it:** the package needs more than `layouts/` and `mods/`. PA-Advanced uses
-the themes `PA-Advanced-Night` and `PA-Advanced-Day` and key bindings, which a plain
-copy of those two folders leaves out. Install the stable tag `v0.7.0` with its own
-installer: read ACCESS.md, run `python3 install.py` (a dry run that writes nothing;
+**Adding it:** the package needs more than `layouts/` and `mods/`. DarkPhoenix uses
+the themes `DarkPhoenix-night` and `DarkPhoenix-day` and key bindings, which a plain
+copy of those two folders leaves out. Use this checkout’s installer: read ACCESS.md, run `python3 install.py` (a dry run that writes nothing;
 `py install.py` on Windows), show the plan to the person, then repeat with `--apply`.
 Leave `--with-limits` off unless they ask for it. The installer stops on a name or
 key that is taken and does not switch the layout; the last step is
-`herdr-app do layout.switch --name PA-Advanced`, on both systems. Details under
+`herdr-app do layout.switch --name DarkPhoenix`, on both systems. Details under
 [Installer](#installer).
 
 ## What you see
 
-Two layouts come in the package: PA-Advanced, described here, and PA-Light (below).
-Each has its own thumbnail in Settings > Look (`layouts/pa-advanced.png`,
-`layouts/pa-light.png`; the `.svg` files are the editable sources).
+DarkPhoenix is the only bundled layout. Its thumbnail is `layouts/pa-advanced.png`.
+Choose DarkPhoenix-OLED in Settings > Look for a black and amber palette.
 
 The root is a row. Left sidebar: 241 px (min 44 / max 480), with a 42 px brand
 header, the PROJECTS / SESSIONS tree (min 90) and the 69 px stock workspace footer.
@@ -29,16 +27,10 @@ one-pixel border; the focused pane's border uses the accent color. Terminal padd
 is 14/12. Mod type sizes and main row heights come from appearance_profiles.json.
 Each profile owns a full independent set of values; see APPEARANCE.md.
 
-PA-Advanced uses the agency-page look: canvas #000000, chrome #030403, terminal
+DarkPhoenix uses the agency-page look: canvas #000000, chrome #030403, terminal
 #050705, rules #292a29, square frames (style.radiusScale 0), Avenir Next UI,
-Bodoni 72 brand title, JetBrains Mono labels and its own PA-Advanced-Day paper
+Bodoni 72 brand title, JetBrains Mono labels and its own DarkPhoenix-day paper
 palette. On Windows the Mac fonts fall back to system ones.
-
-PA-Light keeps the original look: separate Spaces and Workshop panels, rounded panes
-(radius 10), Files and Changes at the right. Its dark palette is canvas/chrome
-#030303, background #090909, foreground #f3f4ef, border #262626, accent #39ff14.
-Focused Codex panes use #090b0e / #7797ba; Claude panes use #0b0a09 / #b3927b.
-Its light mode uses the PA-Light-Day sage/green palette.
 
 The illustration in preview.png is made from preview.html and fictional data;
 it is not a screenshot or native rendering evidence. Its artwork is the shipped
@@ -82,10 +74,10 @@ unavailable while the rest of the interface remains usable.
 
 Classic node tree: root -> sidebar(brand, sidebar-lists(spaces, agents), sidebar-footer)
 and work(tabs, work-body(main, panel(panel-body(files, changes))), status).
-See layouts/PA-Light.json for exact weights and content props.
+See layouts/DarkPhoenix.json for exact weights and content props.
 
 prodsovet implements brand, agents, pane, status, toast, zoo, tabs, new-menu and
-tab-menu roles, plus the Changes panel in both layouts. Its commit suggestion
+tab-menu roles, plus the Changes panel. Its commit suggestion
 helper reads a local diff and runs an isolated GPT-6-Luna request. A Conventional
 Commits subject fills the input directly; manual edits win. The explicit commit
 action stages and commits files.
@@ -165,7 +157,7 @@ The optional profile `style` block switches drawing details (radius scale,
 brand font/chip, label font, selection bar); without it the classic look is drawn. Original pre-refactor code is
 preserved by the tag prodadvice-classic-2026-11-15.
 
-## Unified project tree (PA-Advanced)
+## Unified project tree (DarkPhoenix)
 
 The second layout uses one `projects` role in sidebar-lists. Agents owns the
 existing session cards; projects.js builds repository/checkout headers and
@@ -178,7 +170,7 @@ the window is active. No native spaces are reordered, merged or deleted.
 
 The + menu accepts an explicit Space and uses its saved workspace root for
 launches and worktree dialogs. Agent navigation follows project/checkout order.
-PA-Advanced ignores pins and draws no pin control. The tree's SESSIONS tab
+DarkPhoenix ignores pins and draws no pin control. The tree's SESSIONS tab
 (`projects.view.v1`) shows the same agents flat, sorted by urgency then recency,
 with a project caption; navigation follows that order. Drag reordering
 (mouse down/move/up, like the old Spaces list) stores `projects.order.v1`
@@ -192,7 +184,7 @@ remain under that Space, while same-Space subagents appear beneath their parent.
 `project-context.js` supplies a common checkout scope for the sidebar and tab
 bar. Tabs carry their native owner ID; only the active owner's active tab is
 highlighted. Selection and keyboard navigation select that owner before its
-tab. Panel visibility is remembered per checkout in PA-Advanced.
+tab. Panel visibility is remembered per checkout in DarkPhoenix.
 `open-project.js` resolves an explicitly chosen folder and machine, reuses an
 existing checkout or starts the selected first agent/terminal. No inherited
 focused cwd is used. The global open action and per-checkout session menu have
@@ -202,16 +194,16 @@ agent glyph tiles, mascots, project letter tiles); `space-colors.js` holds the
 Space colors used by both the picker and the project tree. Machines are mono
 section headers (monitor/server icon, offline state) in the tree.
 
-## Projects sidebar in detail (PA-Advanced)
+## Projects sidebar in detail (DarkPhoenix)
 
-PA-Advanced has one Projects sidebar instead of separate Spaces and Workshop
+DarkPhoenix has one Projects sidebar instead of separate Spaces and Workshop
 panels. Each repository contains its main sessions and nested worktree sessions.
 Click a session to focus it, a project/worktree name to select its Space, and a
 chevron to fold the group. The + beside a checkout starts a session or opens the
 worktree dialog for that checkout, even when another Space is selected.
 
-Agent sprites, statuses and subagents remain available. PA-Advanced has no
-pinning; existing pins are ignored there (PA-Light keeps them).
+Agent sprites, statuses and subagents remain available. DarkPhoenix has no
+pinning; existing pins are ignored there.
 The SESSIONS tab beside PROJECTS lists every agent session in one list, most
 urgent and most recent first, each card naming its project (and worktree
 branch); the chosen tab is remembered. Drag to reorder: project headers
@@ -227,7 +219,7 @@ and folds persist locally; closing the main Space does not remove its worktree
 group. Unavailable checkouts retain their cached association and show a warning.
 Legacy missing folders under Herdr's managed worktree path can be associated with
 an unambiguous open repository of the same managed name; arbitrary folders are
-never grouped by name alone. PA-Light retains its original two-panel sidebar.
+never grouped by name alone.
 
 The single **Open…** action (Cmd+N) asks for the computer, then the first
 session (Terminal by default), then the project folder. Confirming a local
@@ -265,7 +257,7 @@ Codex/Claude lifecycle hooks or change their global configurations.
 
 ### Commit message suggestions
 
-Both layouts' Changes panels suggest a commit subject from the current local
+The Changes panel suggests a commit subject from the current local
 diff using GPT-6-Luna with low reasoning effort through an installed, logged-in
 Codex CLI. A Conventional Commits subject (`fix:`, `feat:`, `refactor:`, etc.)
 appears directly in the message field after changes settle, with no shortcut
@@ -314,9 +306,7 @@ edits elsewhere, put the original back (or delete the file) and run it again.
 `limits.local.json` is yours and is kept. Layout files are not treated as your
 edits: Herdr writes window state into them (panel sizes, the open side panel).
 Yours is kept while the new version leaves that layout unchanged; otherwise the
-new one is installed and yours stays beside it as `….json.before-update`. Updating from 0.3 renames the layouts
-(ProdAdvice → PA-Light, ProdAdvice2 → PA-Advanced); the
-installer prints the switch command if your window still uses an old name.
+new one is installed and yours stays beside it as `….json.before-update`. The installer prints the DarkPhoenix switch command if your window still uses a retired layout.
 
 ### Uninstall
 

@@ -192,8 +192,8 @@
   ],
   "background": "canvas",
   "theme": {
-    "light": "PA-Advanced-Day",
-    "dark": "PA-Advanced-Night"
+    "light": "DarkPhoenix-day",
+    "dark": "DarkPhoenix-night"
   },
   "terminal_padding": [
     14,

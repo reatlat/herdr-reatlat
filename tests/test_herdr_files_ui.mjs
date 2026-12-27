@@ -89,8 +89,8 @@ try {
     const helper=(await load(app+'/mods/file-tab/appearance.js')).namespace;
     const original=editor.original;editor.code.set_value('profile-safe draft');
     const disk=fs.readFileSync(editor.file,'utf8');
-    helper.allProfiles['PA-Advanced'].text.fileTab.editor=17;
-    shared.set('layout','PA-Advanced');const cx=newCx();editor.refreshEditorStyle(cx);await Promise.all(cx.tasks);
+    helper.allProfiles['DarkPhoenix'].text.fileTab.editor=17;
+    shared.set('layout','DarkPhoenix');const cx=newCx();editor.refreshEditorStyle(cx);await Promise.all(cx.tasks);
     assert.equal(editor.code.value(),'profile-safe draft');assert.equal(editor.original,original);
     assert.equal(editor.dirty(),true);assert.equal(fs.readFileSync(editor.file,'utf8'),disk);
     assert.equal(JSON.parse(editor.editorStyle).font_size,17);

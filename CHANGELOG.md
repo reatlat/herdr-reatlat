@@ -6,6 +6,8 @@ committed; the release moves it under the new version.
 
 ## Unreleased
 
+- DarkPhoenix replaces the bundled PA layouts. It keeps the square corners of PA-Advanced and adds OLED and green-tinted themes.
+
 ## 0.7.0 (2026-11-26)
 
 - Drag a file or folder from the file tree, or an open file by its name in the editor, onto a terminal to paste its
