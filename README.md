@@ -1,10 +1,10 @@
 # DarkPhoenix
 
-**Every agent, under its project.**
+DarkPhoenix is a square-cornered layout for [Herdr](https://github.com/herdrdev/herdr-app). It puts projects, worktrees, and agent sessions in one sidebar, with files, changes, commit history, and issues beside the terminal.
 
-A layout for the [Herdr](https://github.com/herdrdev/herdr-app) desktop app: projects,
-worktrees and agent sessions in one sidebar tree, and your files, Git, GitHub and Issues
-beside the terminal. The interface is in English.
+## Thanks to ProdAdvice
+
+DarkPhoenix started as a fork of [ProdAdvice](https://github.com/Dan4eck/herdr-prodsovet) by [Daniel (Dan4eck)](https://github.com/Dan4eck) and its contributors. I wanted to keep the layout I liked and make it my own. That grew into machine-level project groups, a Copilot mascot, and four palettes built around the same square layout. Thanks to Daniel and everyone who worked on the original. DarkPhoenix is still a fork, with its own direction.
 
 ![Illustration of DarkPhoenix with fictional data, not a screenshot](preview.png)
 
@@ -26,9 +26,7 @@ Use the Herdr machine name, or `null` for the local machine. The app saves subse
 
 ## Install
 
-You need macOS, Herdr (opened at least once), Git, `python3` and `rg`
-(`brew install ripgrep`). The GitHub and Issues panels also use `gh`. Give this to your
-agent:
+Clone [this fork](https://github.com/reatlat/herdr-reatlat) and run the installer from its root. You need Herdr (opened at least once), Python, and ripgrep. History uses Git. The Issues panel also uses `gh`. To have an agent install it, give them this:
 
 ```text
 Install the Herdr layout DarkPhoenix from this checkout. Read ACCESS.md and tell me what the mods run and read.
@@ -39,9 +37,7 @@ nothing) and show me the plan. After I agree, run it again with --apply, without
 herdr-app do layout.switch --name DarkPhoenix
 ```
 
-Please use this prompt rather than the **Copy** line in the Gallery: that line points at
-the moving `main` branch, and copying the layouts and mods by hand leaves out the themes,
-the thumbnails, the keys and the update receipt.
+Use this fork’s installer rather than copying the layout and mod folders. The installer also adds the themes, thumbnails, and shortcuts.
 
 <details>
 <summary>By hand, and Windows</summary>
@@ -62,13 +58,11 @@ py install.py --apply
 herdr-app do layout.switch --name DarkPhoenix
 ```
 
-The Windows port has been there since v0.5.0, but v0.7.0 itself was not run natively on
-Windows. Reports are welcome in [Issues](https://github.com/Dan4eck/herdr-prodsovet/issues).
+Windows support comes from ProdAdvice. DarkPhoenix was verified on macOS, not on Windows.
 
 </details>
 
-v0.7.0 was tested on macOS with Herdr App 0.1.18 and Core 0.1.22. The installer stops when a name or key is taken
-(`--skip-conflicting-keys` keeps your keys) and never switches your layout by itself.
+The installer stops on conflicting names or shortcuts. Use `--skip-conflicting-keys` to keep your shortcuts. The installer does not switch layouts for you.
 
 ## What you get
 
@@ -78,7 +72,7 @@ agents as one flat list, by status or in your own order. `Cmd+N` opens a project
 or another machine; `+` starts a session, terminal or worktree.
 
 **Agents you can read at a glance.** Every agent has an animated pixel mascot: it works,
-asks for attention, finishes and sleeps. Claude Code, Codex, Gemini, Hermes and
+asks for attention, finishes and sleeps. Claude Code, Codex, Copilot, Gemini, Hermes, and
 Antigravity each have their own; Antigravity is a bubbling flask. Sub-agents appear
 beneath their parent, and a detached one can go back to it from its card or tab menu.
 On macOS, Antigravity sessions are named after their conversation.
@@ -90,8 +84,8 @@ terminal to paste its path. Dropped onto a terminal on another machine, a local 
 copied there by Herdr. A file another program changes reloads in its tab unless you have
 unsaved edits.
 
-**Changes, GitHub and Issues.** Review and commit, see the branch, its pull request and
-workflows, and read, create and edit issues through your `gh`. While Changes is on screen
+**Changes, History and Issues.** Review and commit changes. In History, select a commit
+to see its files and diff or copy its SHA. Issues uses `gh` to read, create and edit issues. While Changes is on screen
 it suggests a commit subject by itself: this runs your own Codex CLI, if it is
 installed, and sends excerpts of the diff through your Codex account. Nothing is committed until you press Enter or Commit.
 
@@ -120,18 +114,21 @@ default. They cover Claude, Codex and Antigravity; on macOS the Claude source re
 Claude Code's token from your Keychain and the Antigravity source runs your `agy`, so
 read ACCESS.md before turning them on.
 
-## OLED theme
+## Themes
 
-In Settings > Look, select DarkPhoenix-OLED for pure black and amber highlights without changing the layout.
+Switch palettes in Settings > Look without changing the layout or its square corners.
+
+- `DarkPhoenix-OLED`: pure black with amber highlights.
+- `DarkPhoenix-night`: the original dimmed Advanced palette.
+- `DarkPhoenix-green-night`: the old PA-Light Night palette with green highlights.
+- `DarkPhoenix-day`: the light palette.
 
 ## Update and remove
 
-Update, from the clone (`py` instead of `python3` on Windows). `v0.7.0` is an example,
-use the tag of the release you want:
+To update a clone on `main`, run the following (`py` instead of `python3` on Windows):
 
 ```sh
-git fetch --tags
-git checkout v0.7.0
+git pull --ff-only
 python3 install.py --update          # the plan
 python3 install.py --update --apply
 ```
@@ -155,8 +152,6 @@ then stops there. What to do: [Uninstall](RECIPE.md#uninstall).
 [RECIPE.md](RECIPE.md) how it works · [APPEARANCE.md](APPEARANCE.md) fonts, colors, sizes ·
 [VALIDATION.md](VALIDATION.md) what was checked · [CHANGELOG.md](CHANGELOG.md) ·
 [PUBLISHING.md](PUBLISHING.md) development
-
-If it saves you time, a star on GitHub helps others find it in the Herdr Gallery.
 
 Code under Apache-2.0; third-party material and mascots are in [NOTICE](NOTICE) and
 `licenses/`. An unofficial community project, not affiliated with Herdr, Anthropic or

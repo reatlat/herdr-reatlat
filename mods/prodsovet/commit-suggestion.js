@@ -11,9 +11,9 @@ function onPath(node, id, path = []) {
   }
   return null;
 }
-export function changesShown(root, win) {
+export function changesShown(root, win, id = "changes") {
   if (win && win.active === false) return false;
-  const path = onPath(root, "changes");
+  const path = onPath(root, id);
   if (!path) return true;
   return path.every((node, i) => !node.hidden && (node.active == null || !path[i + 1] || node.active === path[i + 1].id));
 }

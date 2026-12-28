@@ -4,7 +4,6 @@ import { appearance, fontSize, metric, radius, labelFont, style } from "./appear
 // Issues panel for the focused folder's GitHub repository, through the `gh`
 // CLI (on the folder's machine): a filtered list, one issue with its comments,
 // and writing: new issue, edit, comment, close/reopen, labels, assign to me.
-// "@" pastes an issue into the space's agent, as the GitHub panel does.
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";

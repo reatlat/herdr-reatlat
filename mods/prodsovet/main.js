@@ -18,7 +18,7 @@ import { ProjectGroupMenu } from "./projects.js";
 import { Spaces } from "./spaces.js";
 import { Picker } from "./picker.js";
 import { Changes } from "./changes.js";
-import { GitHub } from "./github.js";
+import { History } from "./github.js";
 import { mini, word, artFrame, artPath, ART_FRAMES, ART_KINDS } from "./creatures.js";
 import { agency, accentOf, railFrames, glitchy, icon, settled, watchBackground } from "./agency.js";
 
@@ -519,7 +519,7 @@ class SidebarFooter {
   }
 }
 
-const ROLES = { "cli-usage": CliUsage, "usage-detail": CliUsage, "sidebar-footer": SidebarFooter, "project-group-menu": ProjectGroupMenu, tabs: Tabs, "new-menu": NewMenu, "tab-menu": TabMenu, "sub-menu": SubAgentMenu, toast: Toast, zoo: Zoo, brand: Brand, agents: Agents, projects: Agents, "open-project": OpenProject, spaces: Spaces, picker: Picker, changes: Changes, github: GitHub, issues: Issues, pane: PaneHead, status: Status };
+const ROLES = { "cli-usage": CliUsage, "usage-detail": CliUsage, "sidebar-footer": SidebarFooter, "project-group-menu": ProjectGroupMenu, tabs: Tabs, "new-menu": NewMenu, "tab-menu": TabMenu, "sub-menu": SubAgentMenu, toast: Toast, zoo: Zoo, brand: Brand, agents: Agents, projects: Agents, "open-project": OpenProject, spaces: Spaces, picker: Picker, changes: Changes, github: History, issues: Issues, pane: PaneHead, status: Status };
 
 export default class ProdSovet extends View {
   init(p, cx) {

@@ -40,14 +40,14 @@ function element(){const state={};let proxy;proxy=new Proxy(state,{get:(o,k)=>k=
  }});return proxy;}
 const input=()=>({text:'',events:{},value(){return this.text},set_value(v){this.text=v},on(k,fn){this.events[k]=fn},focus(){},set_loading(){}});
 let activeDir='/repo', git=async()=>{throw Error('Unexpected exec')};
-const host={spaces:()=>[{active:true,folder:'/repo',machine:null}],panes:()=>[],focused:()=>({cwd:activeDir}),exec:(...args)=>git(...args),readTextFile:noop,watchFolder:noop,theme:()=>({}),settings:()=>({}),appHome:()=>'/app',layout:()=>shownLayout,window:()=>({active:true})};
+const host={spaces:()=>[{active:true,folder:'/repo',machine:activeDir==='/remote'?'server':null}],panes:()=>[],focused:()=>({cwd:activeDir}),exec:(...args)=>git(...args),readTextFile:noop,watchFolder:noop,theme:()=>({}),settings:()=>({}),appHome:()=>'/app',layout:()=>shownLayout,window:()=>({active:true})};
 let shownLayout={id:'root',children:[{id:'panel',children:[{id:'panel-body',type:'stack',active:'changes',children:[{id:'files'},{id:'changes'}]}]}]};
 function shim(exports){return new vm.SyntheticModule(Object.keys(exports),function(){for(const[k,v]of Object.entries(exports))this.setExport(k,v)},{context});}
 const modules={
  'herdr':shim(host),'gpui-kit':shim({div:element,svg:element}),
  'gpui-base':shim({v_flex:element,h_flex:element,InputState:{new:input},Input:{new:element},Scrollbar:{vertical:element},v_virtual_list:element}),
  './appearance.js':shim({appearance:()=>({weights:{},fonts:{}}),fontSize:()=>12,metric:()=>30,radius:x=>x,labelFont:()=>null,style:()=>false,L:en=>en}),
- './filesystem.js':shim({fileGlyph:()=>({}),python:(...a)=>host.exec('python3',...a)}),'./commit-suggestion.js':module,
+ './filesystem.js':shim({copyText:noop,fileGlyph:()=>({}),python:(...a)=>host.exec('python3',...a)}),'./commit-suggestion.js':module,
 };
 const panel=new vm.SourceTextModule(fs.readFileSync(new URL('../mods/prodsovet/changes.js',import.meta.url),'utf8'),{context});
 await panel.link(s=>modules[s]);await panel.evaluate();const {Changes}=panel.namespace;
@@ -133,4 +133,26 @@ await test('slow Git reads cannot block a new visit or overwrite it after return
  pending[2].resolve({code:1});await tasks[2];assert.equal(p.loading,false);assert.match(p.error,/Not a git/);
  activeDir='/repo';
 });
-console.log(`${n} commit suggestion tests passed`);
+await test('History reads the selected checkout, opens a patch and rejects stale results',async()=>{
+ const {execFileSync}=await import('node:child_process');
+ const {tmpdir}=await import('node:os');
+ const cwd=fs.mkdtempSync(`${tmpdir()}/history-`),cmd=(args,input)=>execFileSync('git',args,{cwd,input,encoding:'utf8'});
+ try{
+ cmd(['init','-q','-b','main']);
+ cmd(['fast-import','--quiet'],Array.from({length:31},(_,i)=>`commit refs/heads/main\ncommitter Test <test@example.org> 1700000000 +0000\ndata 4\nTest\nM 100644 inline note\ndata ${String(i).length}\n${i}\n\n`).join(''));
+ const history=new vm.SourceTextModule(fs.readFileSync(new URL('../mods/prodsovet/github.js',import.meta.url),'utf8'),{context});
+ await history.link(s=>s==='./changes.js'?panel:modules[s]);await history.evaluate();
+ const p=new history.namespace.History(),tasks=[],cx={timer:{every:noop},notify:noop,focus_handle:()=>({is_focused:()=>false}),spawn:fn=>tasks.push(fn(cx))};
+ const body=shownLayout.children[0].children[0];body.children.push({id:'github'});body.active='changes';
+ p.init({},cx);cx.focus_handle=()=>assert.fail('created a focus handle during render');p.render(cx);assert.equal(tasks.length,0);
+ body.active='github';activeDir='/remote';
+ let finish;git=(_,args,opts)=>{assert.equal(opts.on,'server');return new Promise(resolve=>finish=resolve)};
+ p.render(cx);activeDir='/local';git=async(_,args)=>({code:0,stdout:cmd(args)});p.render(cx);await tasks.at(-1);
+ finish({code:1});await Promise.all(tasks);assert.equal(p.commits[0].sha,cmd(['rev-parse','HEAD']).trim());
+ const first=p.commits[0];assert.ok(first.author && first.subject);p.render(cx);
+ elements.get(`commit-${first.sha}`).click({},cx);await tasks.at(-1);assert.ok(p.rows.some(r=>r.text.startsWith('diff --git')));
+ p.render(cx);elements.get('history-back').click({},cx);p.render(cx);assert.equal(p.selected,null);
+ if(p.more){const seen=new Set(p.commits.map(c=>c.sha));elements.get('history-next').click({},cx);await tasks.at(-1);assert.ok(p.commits.length && !seen.has(p.commits[0].sha));}
+ }finally{fs.rmSync(cwd,{recursive:true,force:true});}
+});
+console.log(`${n} commit panel tests passed`);

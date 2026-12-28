@@ -1,207 +1,128 @@
-import { appearance, fontSize, metric, radius, labelFont, style } from "./appearance.js";
 // SPDX-License-Identifier: Apache-2.0
 // ProdAdvice for Herdr: customized interface and behavior, 2026. See NOTICE.
-// GitHub panel for the focused folder's repository, read with the `gh` CLI:
-// the current branch (ahead/behind, last commit), its pull request, your PRs,
-// review requests, other open PRs, recent workflow runs and open issues.
-// A row opens in the browser; "@" pastes its link into the space's agent.
-// Read only: it never pushes, merges or comments.
-
 import { div, svg } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, focused, exec, theme, shared, run, notify } from "herdr";
-import { openExternal, pasteInto } from "./filesystem.js";
+import { v_flex, h_flex, Scrollbar, v_virtual_list } from "gpui-base";
+import { exec, theme, layout, window } from "herdr";
+import { appearance, metric, labelFont } from "./appearance.js";
+import { copyText } from "./filesystem.js";
+import { Changes, diffRows, location } from "./changes.js";
+import { changesShown } from "./commit-suggestion.js";
 
-const REFRESH = 120000;
-const px = (name) => `mods/prodsovet/art/px/${name}.svg`;
+const PAGE = 30;
+const shown = () => changesShown(layout(), null, "github");
+const git = (place, args) => exec("git", ["--no-pager", "--no-optional-locks", ...args], { cwd: place.cwd, on: place.on, timeout: 15000 });
 
-function location() {
-  const space = spaces().find((s) => s.active), f = focused();
-  const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
-  const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
-  return { cwd: pane?.cwd || f?.cwd || space?.folder, on, space: space?.id };
-}
-const key = () => { const l = location(); return JSON.stringify([l.cwd, l.on]); };
-
-function ago(iso) {
-  const s = (Date.now() - Date.parse(iso)) / 1000;
-  if (!Number.isFinite(s)) return "";
-  if (s < 3600) return `${Math.max(1, Math.round(s / 60))}${"m"}`;
-  if (s < 86400) return `${Math.round(s / 3600)}${"h"}`;
-  return `${Math.round(s / 86400)}${"d"}`;
-}
-
-// A check rollup or a run, as one state: pass, fail, pending or none.
-function checks(rollup) {
-  const list = Array.isArray(rollup) ? rollup : [];
-  if (!list.length) return "none";
-  const value = (c) => (c.conclusion || c.state || c.status || "").toUpperCase();
-  if (list.some((c) => ["FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED"].includes(value(c)))) return "fail";
-  if (list.some((c) => ["", "PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING"].includes(value(c)))) return "pending";
-  return "pass";
-}
-const runState = (r) => (r.status !== "completed" ? "pending" : r.conclusion === "success" ? "pass" : ["skipped", "neutral"].includes(r.conclusion) ? "none" : "fail");
-
-export class GitHub {
-  init(_p, cx) {
-    this.data = null;
-    this.error = null;
-    this.loading = false;
-    this.folded = new Set();
-    this.refresh(cx);
-    cx.timer.every(REFRESH, (cx) => this.refresh(cx, true));
+export class History {
+  init(_props, cx) {
+    this.commits = [];
+    this.page = 0;
+    this.ticket = 0;
+    this.handles = new Map(["history-refresh", "history-copy", "history-back", "history-prev", "history-next"].map(id => [id, cx.focus_handle()]));
+    for (let i = 0; i < PAGE; i++) this.handles.set(i, cx.focus_handle());
+    cx.timer.every(30000, cx => {
+      if (window()?.active && shown() && !this.loading && !this.selected && !this.page) this.load(cx);
+    });
   }
 
-  refresh(cx, quiet = false) {
-    if (this.loading) return;
-    const { cwd, on } = location(), context = key();
-    if (context !== this.context) { this.context = context; this.data = null; this.error = null; }
-    if (!cwd) return;
-    this.loading = true;
-    if (!quiet) cx.notify();
-    cx.spawn(async (cx) => {
-      const sh = (cmd, args, at = cwd) => exec(cmd, args, { cwd: at, on, timeout: 30000 });
-      const json = async (args, at) => {
-        const r = await sh("gh", args, at);
-        if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim());
-        return JSON.parse(r.stdout || "null");
-      };
+  load(cx, page = 0, selected = null) {
+    const place = location(), key = JSON.stringify(place), ticket = ++this.ticket;
+    if (key !== this.key || page !== this.page) {
+      this.commits = [];
+      this.more = false;
+    }
+    this.key = key;
+    this.page = page;
+    this.selected = selected;
+    this.width = 300;
+    this.rows = [];
+    this.error = null;
+    this.loading = Boolean(place.cwd);
+    if (!place.cwd) { this.error = "No folder"; return; }
+    cx.spawn(async cx => {
       try {
-        const top = await sh("git", ["rev-parse", "--show-toplevel"]);
-        if (top.code !== 0) throw new Error("Not a git repository");
-        const root = top.stdout.trim();
-        const [branch, counts, last] = await Promise.all([
-          sh("git", ["branch", "--show-current"], root),
-          sh("git", ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"], root),
-          sh("git", ["log", "-1", "--format=%s%x00%cI"], root),
-        ]);
-        const [ahead, behind] = counts.code === 0 ? counts.stdout.trim().split(/\s+/).map(Number) : [null, null];
-        const [subject, when] = last.stdout.trim().split("\0");
-        const repo = await json(["repo", "view", "--json", "nameWithOwner,url"], root);
-        const fields = "number,title,url,isDraft,reviewDecision,statusCheckRollup,headRefName,author,updatedAt";
-        const [status, open, runs, issues] = await Promise.all([
-          json(["pr", "status", "--json", fields], root),
-          json(["pr", "list", "--state", "open", "--limit", "15", "--json", fields], root),
-          json(["run", "list", "--limit", "6", "--json", "status,conclusion,workflowName,headBranch,url,createdAt,displayTitle"], root),
-          json(["issue", "list", "--state", "open", "--limit", "8", "--json", "number,title,url,updatedAt,labels"], root).catch(() => []),
-        ]);
-        if (key() !== context) return;
-        const mine = new Set([status.currentBranch?.number, ...(status.createdBy ?? []).map((p) => p.number), ...(status.needsReview ?? []).map((p) => p.number)].filter(Boolean));
-        this.data = {
-          root, repo, branch: branch.stdout.trim() || "(detached)", ahead, behind, subject, when,
-          current: status.currentBranch ?? null,
-          createdBy: (status.createdBy ?? []).filter((p) => p.number !== status.currentBranch?.number),
-          needsReview: status.needsReview ?? [],
-          others: (open ?? []).filter((p) => !mine.has(p.number)),
-          runs: runs ?? [], issues: issues ?? [],
-          at: Date.now(),
-        };
-        this.error = null;
-      } catch (e) {
-        if (key() === context) { this.error = String(e.message ?? e); this.data = null; }
+        const result = await git(place, selected
+          ? ["show", "--no-color", "--no-ext-diff", "--no-textconv", "--format=%b", "--stat", "--patch", "--diff-merges=first-parent", selected.sha, "--"]
+          : ["log", "--no-color", "--no-show-signature", "--format=%H%x00%an%x00%ar%x00%s", `--skip=${page * PAGE}`, `-n${PAGE + 1}`, "--"]);
+        if (ticket !== this.ticket) return;
+        if (result.code !== 0) {
+          this.error = /does not have any commits|bad default revision/i.test(result.stderr) ? "No commits yet"
+            : /not a git repository/i.test(result.stderr) ? "Not a Git repository" : selected ? "Cannot load this commit" : "Cannot read Git history";
+        } else if (selected) {
+          const lines = result.stdout.trimEnd().split("\n");
+          const preview = lines.slice(0, 10000).map(line => line.length > 2000 ? line.slice(0, 2000) + "…" : line);
+          let inHunk = false;
+          this.rows = diffRows(preview).map((row, i) => {
+            if (preview[i].startsWith("diff --git ")) inHunk = false;
+            if (row.kind === "@") inHunk = true;
+            return inHunk ? row : { kind: preview[i].startsWith("diff --git ") ? "@" : "", text: preview[i] };
+          });
+          if (lines.length > 10000) this.error = "Showing the first 10,000 lines";
+          this.width = Math.max(300, ...this.rows.map(r => r.text.length * 7 + 60));
+        } else {
+          const commits = result.stdout.split("\n").filter(Boolean).map(line => {
+            const [sha, author, age, subject] = line.split("\0");
+            if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(sha) || subject == null) throw Error();
+            return { sha, author, age, subject: subject || "(no subject)" };
+          });
+          this.commits = commits.slice(0, PAGE);
+          this.more = commits.length > PAGE;
+        }
+      } catch {
+        if (ticket === this.ticket) this.error = selected ? "Cannot preview this commit" : "Git history unavailable";
       } finally {
-        this.loading = false;
-        cx.notify();
+        if (ticket === this.ticket) { this.loading = false; cx.notify(); }
       }
     });
   }
 
-  open(url) { if (url) openExternal(url).catch((e) => notify({ title: "Not opened", body: String(e.message ?? e), level: "error" })); }
-
-  // Paste "PR #12 title <url>" into the space's agent, as the editor's "@ to agent" does.
-  async toAgent(text) {
-    const target = (shared("files.agents") ?? {})[location().space];
-    if (!target) return notify({ title: "No agent", body: "Click the agent terminal once and try again", level: "warning" });
-    await pasteInto(target, text + " ").catch((e) => notify({ title: "Not sent", body: String(e.message ?? e), level: "error" }));
-  }
-
-  mark(t, state) {
-    const color = { pass: t.done, fail: t.blocked, pending: t.working }[state];
-    if (state === "pending") return svg("mods/workspace-chrome/spinner.svg").size(11).flex_none().text_color(color).spin(1100);
-    return div().size(7).mx(2).flex_none().when(Boolean(color), (e) => e.bg(color)).when(!color, (e) => e.border_1().border_color(t.dim));
-  }
-
-  section(t, id, title, count, rows) {
-    if (!rows.length) return [];
-    const open = !this.folded.has(id);
-    const head = h_flex().id(`gh-sec-${id}`).h(26).flex_none().px(8).gap(6).items_center().cursor_pointer()
-      .text_size(fontSize("files.meta")).text_color(t.dim).when(Boolean(labelFont()), (e) => e.font_family(labelFont()))
-      .hover((s) => s.text_color(t.foreground))
-      .on_click((_e, cx) => { open ? this.folded.add(id) : this.folded.delete(id); cx.notify(); })
-      .child(div().child(title)).child(div().child(String(count))).child(div().flex_1())
-      .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none());
-    return [head, ...(open ? rows : [])];
-  }
-
-  pr(t, p, i) {
-    const state = checks(p.statusCheckRollup);
-    const review = p.reviewDecision === "APPROVED" ? ["approved", t.done] : p.reviewDecision === "CHANGES_REQUESTED" ? ["changes", t.blocked] : null;
-    return h_flex().id(`gh-pr-${i}-${p.number}`).min_h(metric("files.row")).py(3).flex_none().px(8).gap(8).items_center().rounded(radius(6)).cursor_pointer()
-      .hover((s) => s.bg(t.hover)).on_click(() => this.open(p.url))
-      .child(this.mark(t, state))
-      .child(div().flex_none().font_family(appearance().fonts.mono).text_size(fontSize("files.meta")).text_color(t.dim).child(`#${p.number}`))
-      .child(div().flex_1().min_w(0).truncate().text_color(p.isDraft ? t.muted : t.foreground).tooltip(p.title).child(p.title))
-      .when(Boolean(review), (e) => e.child(div().flex_none().text_size(fontSize("files.badge")).text_color(review[1]).child(review[0])))
-      .when(p.isDraft, (e) => e.child(div().flex_none().text_size(fontSize("files.badge")).text_color(t.dim).child("draft")))
-      .child(div().id(`gh-at-${i}-${p.number}`).flex_none().px(4).text_color(t.dim).hover((s) => s.text_color(t.foreground))
-        .tooltip("Paste into the agent")
-        .on_click((_e, cx) => { cx.stop_propagation(); this.toAgent(`PR #${p.number} ${p.title} ${p.url}`); }).child("@"));
-  }
-
   render(cx) {
-    // Another folder in focus (a space or pane switch): read its repository.
-    if (key() !== this.context && cx) this.refresh(cx, true);
-    const t = theme();
-    const d = this.data;
-    const label = (text) => div().font_weight(appearance().weights.semibold).when(Boolean(labelFont()), (el) => el.font_family(labelFont())).child(text);
-    const button = (id, name, fallback, fn) => div().id(id).h(25).min_w(24).px(5).flex().items_center().justify_center().rounded(radius(5)).text_color(t.muted)
-      .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(fn)
-      .child(style("agency") === true ? svg(px(name)).size(15) : fallback);
-    const rows = [];
-    if (d) {
-      const sync = [d.ahead ? `↑${d.ahead}` : "", d.behind ? `↓${d.behind}` : ""].filter(Boolean).join(" ");
-      rows.push(v_flex().id("gh-branch").flex_none().mx(2).mb(6).px(8).py(7).gap(3).bg(t.foreground + "0d").rounded(radius(6))
-        .child(h_flex().gap(8).items_center()
-          .child(svg(style("agency") === true ? px("branch") : "mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.muted))
-          .child(div().flex_1().min_w(0).truncate().font_family(appearance().fonts.mono).text_color(t.foreground).child(d.branch))
-          .when(Boolean(sync), (e) => e.child(div().flex_none().font_family(appearance().fonts.mono).text_size(fontSize("files.meta")).text_color(d.ahead ? t.working : t.blocked).child(sync)))
-          .when(d.ahead === 0 && d.behind === 0, (e) => e.child(div().flex_none().text_size(fontSize("files.meta")).text_color(t.done).child("in sync"))))
-        .when(Boolean(d.subject), (e) => e.child(h_flex().gap(6).text_size(fontSize("files.meta")).text_color(t.dim)
-          .child(div().flex_1().min_w(0).truncate().tooltip(d.subject).child(d.subject)).child(div().flex_none().child(ago(d.when))))));
-      if (d.current) rows.push(...this.section(t, "current", "THIS BRANCH", 1, [this.pr(t, d.current, "c")]));
-      else rows.push(div().px(8).pb(6).text_size(fontSize("files.meta")).text_color(t.dim).child("No pull request for this branch"));
-      rows.push(...this.section(t, "review", "REVIEW REQUESTS", d.needsReview.length, d.needsReview.map((p) => this.pr(t, p, "r"))));
-      rows.push(...this.section(t, "mine", "YOUR PRS", d.createdBy.length, d.createdBy.map((p) => this.pr(t, p, "m"))));
-      rows.push(...this.section(t, "others", "OPEN PRS", d.others.length, d.others.map((p) => this.pr(t, p, "o"))));
-      rows.push(...this.section(t, "runs", "WORKFLOWS", d.runs.length, d.runs.map((r, i) =>
-        h_flex().id(`gh-run-${i}`).h(metric("files.row")).flex_none().px(8).gap(8).items_center().rounded(radius(6)).cursor_pointer()
-          .hover((s) => s.bg(t.hover)).on_click(() => this.open(r.url))
-          .child(this.mark(t, runState(r)))
-          .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).tooltip(r.displayTitle || r.workflowName || "").child(r.workflowName || r.displayTitle || "workflow"))
-          .child(div().flex_none().max_w(110).truncate().font_family(appearance().fonts.mono).text_size(fontSize("files.meta")).text_color(t.dim).child(r.headBranch))
-          .child(div().flex_none().text_size(fontSize("files.meta")).text_color(t.dim).child(ago(r.createdAt))))));
-      rows.push(...this.section(t, "issues", "ISSUES", d.issues.length, d.issues.map((s, i) =>
-        h_flex().id(`gh-issue-${i}`).h(metric("files.row")).flex_none().px(8).gap(8).items_center().rounded(radius(6)).cursor_pointer()
-          .hover((h) => h.bg(t.hover)).on_click(() => this.open(s.url))
-          .child(div().flex_none().font_family(appearance().fonts.mono).text_size(fontSize("files.meta")).text_color(t.dim).child(`#${s.number}`))
-          .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).tooltip(s.title).child(s.title))
-          .child(div().flex_none().text_size(fontSize("files.meta")).text_color(t.dim).child(ago(s.updatedAt))))));
-    }
-    const message = this.error
-      ? (/gh: command not found|executable file not found|No such file/i.test(this.error) ? "Install the GitHub CLI: brew install gh"
-        : /auth login|authentication/i.test(this.error) ? "Log in to GitHub: gh auth login"
-        : /no git remotes|none of the git remotes|not a git repository|^Не git/i.test(this.error) ? "No GitHub repository in this folder"
-        : this.error)
-      : this.loading && !d ? "Loading GitHub…" : null;
-    return v_flex().id("github").size_full().min_h(0).rounded(radius(10)).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(fontSize("files.body"))
-      .child(h_flex().h(metric("files.toolbar")).flex_none().px(10).gap(3).items_center()
-        .child(label(labelFont() ? "GITHUB" : "GitHub"))
-        .child(div().flex_1().min_w(0).truncate().px(6).text_size(fontSize("files.meta")).text_color(t.dim).when(Boolean(labelFont()), (el) => el.font_family(labelFont())).child(d?.repo?.nameWithOwner ?? ""))
-        .when(this.loading, (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.dim).spin(900)))
-        .child(button("gh-refresh", "refresh", "↻", (_e, cx) => this.refresh(cx)))
-        .when(Boolean(d?.repo?.url), (el) => el.child(button("gh-web", "reveal", "↗", () => this.open(d.repo.url)))))
-      .child(v_flex().id("gh-list").flex_1().min_h(0).overflow_y_scrollbar().p(6).gap(1)
-        .when(Boolean(message), (el) => el.child(div().p(8).text_size(fontSize("files.hint")).text_color(this.error ? t.blocked : t.dim).child(message)))
-        .children(rows));
+    const active = shown();
+    if (!active) { this.active = false; return div(); }
+    if (this.key !== JSON.stringify(location())) this.load(cx);
+    else if (!this.active && !this.selected && !this.loading) this.load(cx, this.page);
+    this.active = true;
+    const t = theme(), current = this.selected, mono = appearance().fonts.mono;
+    const button = (id, label, action, content, slot = id) => {
+      const handle = this.handles.get(slot);
+      return h_flex().id(id).role("button").accessibility_label(label).track_focus(handle).tab_stop(true)
+        .items_center().cursor_pointer().hover(s => s.bg(t.hover)).when(handle.is_focused(), el => el.bg(t.selected))
+        .on_click((_e, cx) => { action(cx); cx.notify(); })
+        .on_key_down((e, cx) => {
+          if (!["enter", "return", "space"].includes(e.key)) return;
+          cx.stop_propagation(); action(cx); cx.notify();
+        }).child(content);
+    };
+    const back = () => { ++this.ticket; this.selected = null; this.loading = false; this.rows = []; this.error = null; };
+    const row = c => v_flex().flex_1().min_w(0).gap(4)
+      .child(div().truncate().text_size(13).child(c.subject))
+      .child(h_flex().min_w(0).items_center().gap(6).text_size(11).text_color(t.muted)
+        .child(h_flex().size(14).flex_none().items_center().justify_center().rounded(7).bg(t.selected).text_color(t.foreground).text_size(10).child(Array.from(c.author)[0] || "?"))
+        .child(div().truncate().min_w(0).child(c.author))
+        .child(div().flex_none().child(`·  ${c.age}  ·`))
+        .child(div().flex_none().font_family(mono).child(c.sha.slice(0, 7))));
+    const message = this.error || (!this.commits.length ? this.loading ? "Loading history…" : "No commits yet" : "");
+    const panel = v_flex().id("github").size_full().min_h(0).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(12)
+      .child(h_flex().h(metric("files.toolbar")).flex_none().items_center().gap(6).px(8).border_b(1).border_color(t.border)
+        .when(Boolean(current), el => el.child(button("history-back", "Back to history", back, "‹  History").px(5).h(26)))
+        .when(!current, el => el.child(div().font_weight(appearance().weights.semibold).when(Boolean(labelFont()), d => d.font_family(labelFont())).child(labelFont() ? "HISTORY" : "History")))
+        .child(div().flex_1())
+        .when(Boolean(current), el => el.child(button("history-copy", "Copy commit SHA", cx => cx.spawn(async cx => {
+          try { await copyText(current.sha); } catch { if (this.selected === current) { this.error = "Cannot copy SHA"; cx.notify(); } }
+        }), svg("mods/prodsovet/art/px/copy.svg").size(14)).size(24).justify_center().tooltip("Copy commit SHA")))
+        .when(!current && this.page > 0, el => el.child(button("history-prev", "Newer commits", cx => this.load(cx, this.page - 1), "Newer").h(26).px(4)))
+        .when(!current && this.more, el => el.child(button("history-next", "Older commits", cx => this.load(cx, this.page + 1), "Older").h(26).px(4)))
+        .child(button("history-refresh", "Refresh history", cx => this.load(cx, this.page, current), svg("mods/prodsovet/art/px/refresh.svg").size(15).when(this.loading, i => i.spin(650))).size(24).justify_center().tooltip("Refresh history")))
+      .when(Boolean(message), el => el.child(div().p(10).text_color(t.muted).child(message)));
+    if (!current) return panel.child(div().flex_1().min_h(0).relative()
+      .child(v_flex().id(`history-${this.page}`).absolute().inset_0().overflow_y_scroll().children(this.commits.map((c, i) =>
+        button(`commit-${c.sha}`, `${c.subject}, ${c.author}`, cx => this.load(cx, this.page, c), row(c), i).h(54).flex_none().px(10).tooltip(c.subject))))
+      .child(Scrollbar.vertical(`history-${this.page}`).absolute().inset_0()));
+    const id = `patch-${current.sha}`;
+    return panel.child(h_flex().h(56).flex_none().px(10).items_center().bg(t.selected).tooltip(current.subject).child(row(current)))
+      .child(div().flex_1().min_h(0).relative().font_family(mono).text_size(11)
+        .child(div().id(`${id}-x`).size_full().overflow_x_scrollbar()
+          .child(div().w_full().min_w(this.width || 300).h_full().child(v_virtual_list(id, this.rows.length, 20, i => String(i),
+            range => this.rows.slice(range.start, range.end).map(r => Changes.diffRow(r, t))).size_full())))
+        .child(Scrollbar.vertical(id).viewport_from_layout().absolute().inset_0()));
   }
 }

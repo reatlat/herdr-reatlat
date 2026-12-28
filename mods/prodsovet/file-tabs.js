@@ -119,8 +119,6 @@ export default class Tabs extends View {
       : 10;
     const panel = find(root, "panel"), body = find(root, "panel-body");
     // Panels shown as buttons: those the person enabled whose block this layout has.
-    // Agency profiles enable Changes and GitHub once, then Issues once (shared
-    // "workspace.panels"; "prodsovet.panels" counts which of these already ran).
     if (agency() && (shared("prodsovet.panels") ?? 0) < 1 && find(root, "github")) {
       setShared("workspace.panels", [...new Set([...listOr(shared("workspace.panels"), ["files"]), "changes", "github"])]);
       setShared("prodsovet.panels", 1);
@@ -150,7 +148,7 @@ export default class Tabs extends View {
       .child(button("tab-new", agency() ? svg(icon("plus")).size(15) : "+", () => unified ? openSessionMenu(space) : openOverlay({ mod: "prodsovet", kind: "popup", width: 250, height: 512, props: { role: "new-menu" } })))
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", icon("file", "mods/files/file.svg"))))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", icon("changes", "mods/changes/changes.svg"))))
-      .when(enabled.includes("github"), el => el.child(panelButton("github", "GitHub", icon("pr", "mods/workspace-chrome/branch.svg"))))
+      .when(enabled.includes("github"), el => el.child(panelButton("github", "History", "mods/prodsovet/art/px/clock.svg")))
       .when(enabled.includes("issues"), el => el.child(panelButton("issues", "Issues", "mods/prodsovet/art/px/issue.svg")))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
