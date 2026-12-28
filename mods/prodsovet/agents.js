@@ -147,6 +147,7 @@ export class Agents {
     this.visibleSprites = new Map();
     cx.timer.every(100, cx => {
       if (!window()?.active) return;
+      this.projects?.viewport(cx);
       this.beat = (this.beat ?? 0) + 1;
       if (this.busy || this.beat % 3 === 0) this.tick = (this.tick + 1) % (ART_FRAMES * 1000);
       const now = Date.now();
@@ -171,6 +172,7 @@ export class Agents {
   }
 
   close() {
+    this.projects?.scroll.release();
     for (const sprite of this.sprites.values()) sprite.entity.release();
     this.sprites.clear();
   }
@@ -283,7 +285,6 @@ export class Agents {
     const k = s.t;
     const st = kidStatus(k, this.listed);
     const google = st === "working" ? googleActivityColor(k, live) : null;
-    const pic = icon(k.program, 14, t.foreground);
     const on = k.address === shown;
     return h_flex()
       .id(`sub-${k.address}`)
@@ -393,12 +394,13 @@ export class Agents {
     this.track(list, now);
     // A kept sub-agent (one with a pane) is in agents() too: where a tree shows
     // it, it gets no row of its own, unless it's pinned.
-    const nested = new Set(collapsed ? [] : list.flatMap((a) => this.tree(a.address).map((s) => s.t.address)));
+    this.trees = new Map(list.map(a => [a.address, this.tree(a.address)]));
+    const nested = new Set(collapsed ? [] : list.flatMap(a => this.trees.get(a.address).map(s => s.t.address)));
     list = list.filter((a) => (!this.projects && a.pinned) || !nested.has(a.address));
     const tabCounts = new Map();
     for (const a of list) tabCounts.set(a.tab, (tabCounts.get(a.tab) ?? 0) + 1);
     const byPriority = !this.projects && sort.id === "priority";
-    const urgency = byPriority ? new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...this.tree(a.address).map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0))])) : null;
+    const urgency = byPriority ? new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...this.trees.get(a.address).map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0))])) : null;
     const rankOf = (a) => urgency?.get(a.address) ?? this.rank(a);
     if (byPriority) list = [...list].sort((x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
     const pinned = list.filter((a) => a.pinned);
@@ -408,11 +410,14 @@ export class Agents {
     this.visibleSprites.clear();
     this.busy = list.some((a) => a.status !== "idle");
 
+    const compactHeight = metric("agents.compactRow"), rowHeight = collapsed ? compactHeight : metric("agents.row");
     const withKids = (a, i) => {
-      const subs = collapsed ? [] : this.tree(a.address);
-      const r = row(a, i, subs);
-      if (this.folded.has(a.address)) return [r];
-      return [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority, live))];
+      const subs = collapsed ? [] : this.trees.get(a.address);
+      const rows = [{ height: rowHeight, draw: () => row(a, i, subs) }];
+      if (!this.folded.has(a.address)) {
+        for (const s of subs) rows.push({ height: compactHeight, draw: () => this.subRow(t, s, shown, byPriority, live) });
+      }
+      return this.projects ? rows : rows.map(r => r.draw());
     };
 
     // The fold chevron; folded, the count too, colored by the most urgent one.
@@ -466,7 +471,6 @@ export class Agents {
     }
 
     const row = (a, i, subs = []) => {
-      const pic = icon(a.program, 16, t.foreground);
       const more = detail.get(a.address);
       // An agent on another machine (`vps/t7`) says which.
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
@@ -491,7 +495,7 @@ export class Agents {
       const on = this.projects ? Boolean(now_focus && (a.pane === now_focus.pane || a.address === now_focus.terminal || a.address === now_focus.agent)) : a.focused;
       const idle = a.status === "idle" && !on;
       const isPinned = a.pinned;
-      const pin = div()
+      const pin = () => div()
         .id(`pin-${a.address}`)
         .flex_none()
         .p(2)
@@ -516,7 +520,7 @@ export class Agents {
       const name = full ? a.space_name || label(a) : /^\d+$/.test(raw) ? (a.program?.name ? (more ? `${a.program.name} ${more}` : a.program.name) : raw) : raw;
       const art = this.hasArt && (!this.projects || artKind(a.program?.key) !== "other");
       const tint = t[a.status] ?? t.dim;
-      const own = agency() ? accentOf(a.program, t) : t.accent;
+      const pic = !art && icon(a.program, 16, t.foreground);
       return h_flex()
         .id(`ag-${a.address}`)
         .px(6)
@@ -525,7 +529,7 @@ export class Agents {
         .items_center()
         .gap(8)
         .rounded(radius(8))
-        .when(a.focused && !agency(), (el) => el.bg(t.selected).when(style("selectionBar"), (e) => e.border_l(2).border_color(own).pl(4)))
+        .when(a.focused && !agency(), (el) => el.bg(t.selected).when(style("selectionBar"), (e) => e.border_l(2).border_color(t.accent).pl(4)))
         .when(on && agency(), (el) => (this.rail ? onRail : current)(el, t))
         .when(agency(), (el) => el.relative())
         .cursor_pointer()
@@ -555,12 +559,12 @@ export class Agents {
             .when(full && Boolean(more), el => el.child(div().flex_1().min_w(0).truncate().text_size(fontSize("agents.secondary")).text_color(t.dim).child(`\u00b7 ${more}`))))
           .child(h_flex().min_w(0).gap(6).items_center().text_size(fontSize("agents.meta")).text_color(t.dim)
             .when(a.status === "blocked", el => el.child(div().flex_none().text_color(tint).child(word("blocked"))))
-            .when(Boolean(this.caption?.get(a.address)), el => el.child(this.caption.get(a.address)))
+            .when(Boolean(this.caption), el => el.child(this.caption(a)))
             .when(a.status == null, el => el.child(div().text_color(t.dim).child(a.program?.shell ? "TERMINAL" : "STATUS UNKNOWN")))
             .when(Boolean(machine), el => el.child(div().flex_none().child(machine)))
             .when(Boolean(when), el => el.child(div().flex_none().child(duration(now - when))))))
         .when(subs.length > 0, el => el.child(fold(a, subs)))
-        .when(!this.projects && this.hovered === a.address, el => el.child(pin));
+        .when(!this.projects && this.hovered === a.address, el => el.child(pin()));
     };
 
     if (this.projects) {

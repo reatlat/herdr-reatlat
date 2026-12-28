@@ -56,7 +56,7 @@ function synth(name,exports){const m=new vm.SyntheticModule(Object.keys(exports)
 synth('herdr',host);
 synth('gpui-kit',{View:class {},div:()=>element(),svg:p=>element('svg').path(p),image:p=>element('image').path(p)});
 const inputStates=new WeakSet();
-synth('gpui-base',{v_flex:()=>element('v'),h_flex:()=>element('h'),ScrollHandle:{new:()=>({scroll_to_item(){}})},InputState:{new:({value=''})=>{
+synth('gpui-base',{v_flex:()=>element('v'),h_flex:()=>element('h'),ScrollHandle:{new:()=>({scroll_to_item(){},offset:()=>({y:0}),viewport_size:()=>({height:0}),release(){}})},InputState:{new:({value=''})=>{
  const state={text:value,events:{},value(){return this.text;},set_value(v){this.text=v;},on(name,fn){this.events[name]=fn;},focus(){}};
  inputStates.add(state);return state;
 }},Input:{new:state=>{assert.ok(inputStates.has(state),'Input.new expects an InputState');return element('input');}}});
@@ -193,11 +193,14 @@ try {
    state.set(key,[{machine:'remote-group',name:'Large',repos}]);
    machineList.push({name:'remote-group',layout:'ready'});
    try {
-     machineReads=0;
-     const view=owner.render(cx);
-     assert.equal(nodes(view).filter(n=>String(n.attrs.id).startsWith('project-folder-repo-')&&!String(n.attrs.id).endsWith('-groups')).length,repos.length);
-     assert.ok(machineReads<=3,`Queried machines ${machineReads} times`);
-   } finally { machineList.pop();if(saved===undefined)state.delete(key);else state.set(key,saved); }
+     const seen=new Set();
+     for(let y=0;y<=4800;y+=600){
+       machineReads=0;owner.projects.height=600;owner.projects.y=y;
+       for(const n of nodes(owner.render(cx))) if(n.attrs.id?.startsWith('project-folder-repo-')&&!n.attrs.id.endsWith('-groups')) seen.add(n.attrs.id);
+       assert.ok(machineReads<=3,`Queried machines ${machineReads} times`);
+     }
+     assert.equal(seen.size,repos.length);
+   } finally { owner.projects.y=owner.projects.height=0;machineList.pop();if(saved===undefined)state.delete(key);else state.set(key,saved); }
  });
  await test('machine and group folds preserve sidebar navigation and group creation',async()=>{
    const idle=path.join(temp,'idle');fs.mkdirSync(idle);git(idle,'init','-q');
@@ -347,15 +350,62 @@ try {
      [sp,ps,ts,ag]=saved;tree=owner.render(cx);
    }
  });
+ await test('Projects only builds visible rows and follows the scroll handle in both directions',()=>{
+   const saved=sp,scroll=owner.projects.scroll;
+   let y=0;
+   try {
+     windowActive=false;
+     sp=Array.from({length:200},(_,i)=>({id:`server${i}`,machine:'server',name:`remote-${i}`,folder:`/work/remote-${i}`,tabs:[]}));
+     owner.projects.scroll={offset:()=>({y}),viewport_size:()=>({height:340})};
+     const draw=()=>nodes(owner.render(cx)).filter(n=>n.attrs.id?.startsWith('project-[') && n.attrs.id.endsWith(']'));
+     byId(owner.render(cx),'project-list').events.on_size_change?.({},cx);
+     let rows=draw();assert.ok(rows.length>0 && rows.length<25,`built ${rows.length} headers`);
+     const first=rows[0].attrs.id;
+     const colors=Object.values(state.get('space.colors'));
+     assert.equal(colors.length,200);assert.equal(new Set(colors).size,6);
+     assert.ok(colors.every((c,i)=>c===colors[i%6]));
+     y=3800;byId(owner.render(cx),'project-list').events.on_scroll_wheel({},cx);
+     rows=draw();assert.ok(rows.length>0 && rows.length<25);assert.notEqual(rows[0].attrs.id,first);
+     assert.equal(typeof rows[0].events.on_click,'function');
+     y=0;byId(owner.render(cx),'project-list').events.on_scroll_wheel({},cx);
+     assert.equal(draw()[0].attrs.id,first);
+   } finally {sp=saved;owner.projects.scroll=scroll;owner.projects.height=0;windowActive=true;owner.render(cx);}
+ });
+ await test('30 remote project tiles share one workspace snapshot',()=>{
+   const saved=sp;
+   try {
+     windowActive=false;
+     sp=[...sp,...Array.from({length:30},(_,i)=>({id:`remote${i}`,machine:'server',name:`repo${i}`,folder:`/work/repo${i}`,tabs:[]}))];
+     spaceReads=0;owner.projects.height=2000;
+     const tree=owner.render(cx);
+     assert.ok(text(tree).includes('repo29'));
+     assert.equal(spaceReads,1);
+   } finally {owner.projects.height=0;sp=saved;windowActive=true;owner.render(cx);}
+ });
+ await test('offscreen workers stay in navigation without building their controls',()=>{
+   const saved=ts;
+   try {
+     ts=[...saved,...Array.from({length:200},(_,i)=>({address:`job${i}`,parent:'a1',state:'live',status:'working'}))];
+     owner.projects.height=400;
+     const rows=()=>nodes(owner.render(cx)).filter(n=>n.attrs.id?.startsWith('sub-job'));
+     const first=rows();assert.ok(first.length>0 && first.length<22);assert.ok(order.includes('job199'));
+     owner.projects.y=5000;
+     const bottom=rows();assert.ok(bottom.some(n=>n.attrs.id==='sub-job199'));assert.ok(!bottom.some(n=>n.attrs.id==='sub-job0'));
+   } finally {ts=saved;owner.projects.height=owner.projects.y=0;owner.render(cx);}
+ });
  await test('Projects reads terminals once with 20 pane-less workers',()=>{
    const saved=ts;
    try {
      ts=[...saved,...Array.from({length:20},(_,i)=>({address:`bg${i}`,parent:'a1',state:'live',status:i%2?'working':'idle'}))];
+     let builds=0;
+     const tree=owner.tree;
+     owner.tree=function(addr,...args){if(addr==='a1')builds++;return tree.call(this,addr,...args);};
      terminalReads=0;
      const rows=nodes(owner.render(cx)).filter(n=>n.attrs.id?.startsWith('sub-bg'));
      assert.equal(rows.length,20);
      assert.equal(terminalReads,1);
-   } finally {ts=saved;owner.render(cx);}
+     assert.equal(builds,1);
+   } finally {delete owner.tree;ts=saved;owner.render(cx);}
  });
  await test('unfocused Projects skips periodic work and resumes scans on focus',async()=>{
    const intervals=new Map();let redraws=0,scans=0;

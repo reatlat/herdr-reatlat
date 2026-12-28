@@ -11,21 +11,25 @@ const MARK = { ansi6: "#85dee7", ansi3: "#ffad55", ansi4: "#a6bbff", ansi5: "#cc
 // the theme color fewest spaces use, once; every mod does the same in the
 // same order, so they agree, and adding or renaming spaces moves nothing.
 const PROJECT_COLORS = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
-export function spaceColors() {
-  const ids = new Set(spaces().map((p) => p.id));
-  const kept = Object.fromEntries(Object.entries(shared("space.colors") ?? {}).filter(([id]) => ids.has(id)));
-  let changed = Object.keys(kept).length !== Object.keys(shared("space.colors") ?? {}).length;
-  for (const p of spaces()) {
+export function spaceColors(list = spaces()) {
+  const ids = new Set(list.map(p => p.id));
+  const saved = shared("space.colors") ?? {};
+  const kept = Object.fromEntries(Object.entries(saved).filter(([id]) => ids.has(id)));
+  let changed = Object.keys(kept).length !== Object.keys(saved).length;
+  const counts = new Map(PROJECT_COLORS.map(c => [c, 0]));
+  for (const c of Object.values(kept)) if (counts.has(c)) counts.set(c, counts.get(c) + 1);
+  for (const p of list) {
     if (kept[p.id] || p.name === "~") continue;
-    const uses = (c) => Object.values(kept).filter((v) => v === c).length;
-    kept[p.id] = PROJECT_COLORS.reduce((best, c) => (uses(c) < uses(best) ? c : best));
+    const color = PROJECT_COLORS.reduce((best, c) => counts.get(c) < counts.get(best) ? c : best);
+    kept[p.id] = color;
+    counts.set(color, counts.get(color) + 1);
     changed = true;
   }
   if (changed) setShared("space.colors", kept);
   return kept;
 }
-export function spaceColor(t, p) {
+export function spaceColor(t, p, colors) {
   if (p.name === "~") return t.dim;
-  const c = spaceColors()[p.id] ?? PROJECT_COLORS[0];
+  const c = (colors ?? spaceColors())[p.id] ?? PROJECT_COLORS[0];
   return c.startsWith("#") ? c : (MARK[c] ?? t[c]);
 }

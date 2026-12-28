@@ -8,6 +8,7 @@ import { appearance, fontSize, labelFont, radius, agentAccent } from "./appearan
 import { px } from "./agency.js";
 import { accentKind, artFrame, artKind, artPath, ART_FRAMES, ART_KINDS } from "./creatures.js";
 import { spaceColor } from "./space-colors.js";
+export { spaceColors } from "./space-colors.js";
 
 export const mono = () => labelFont() ?? appearance().fonts.mono;
 
@@ -54,8 +55,8 @@ export function mascot(key, size, status = "working") {
 }
 
 // The square letter tile of a project (its Space color, as in the Spaces list).
-export function projectTile(t, space, name, size = 18) {
-  const color = space ? spaceColor(t, space) : t.dim;
+export function projectTile(t, space, name, size = 18, colors) {
+  const color = space ? spaceColor(t, space, colors) : t.dim;
   return h_flex().size(size).flex_none().items_center().justify_center().bg(color).rounded(radius(3))
     .font_family(appearance().fonts.mono).text_size(Math.round(size * 0.58 * 10) / 10).font_weight(appearance().weights.bold)
     .text_color("#000000").child([...(name || "?")][0].toUpperCase());
