@@ -33,9 +33,9 @@ await test('failed generation is not retried every refresh',async()=>{
  assert.equal(count,1);assert.equal(s.error,'login');s.tried=null;await s.update('/repo','en',()=>true,noop);assert.equal(count,2);
 });
 // Exercise the real panel handlers with a native-host shim; no Git writes.
-const elements=new Map();
+const elements=new Map();let spin=0;
 function element(){const state={};let proxy;proxy=new Proxy(state,{get:(o,k)=>k==='then'?undefined:(...a)=>{
- if(k==='id'){o.id=a[0];elements.set(a[0],o);}if(k==='on_key_down')o.key=a[0];
+ if(k==='id'){o.id=a[0];elements.set(a[0],o);}if(k==='on_key_down')o.key=a[0];if(k==='on_click')o.click=a[0];if(k==='spin')spin=a[0];
  if(k==='when'&&a[0])a[1](proxy);return proxy;
  }});return proxy;}
 const input=()=>({text:'',events:{},value(){return this.text},set_value(v){this.text=v},on(k,fn){this.events[k]=fn},focus(){},set_loading(){}});
@@ -52,7 +52,7 @@ const modules={
 const panel=new vm.SourceTextModule(fs.readFileSync(new URL('../mods/prodsovet/changes.js',import.meta.url),'utf8'),{context});
 await panel.link(s=>modules[s]);await panel.evaluate();const {Changes}=panel.namespace;
 function setup(){
- const tasks=[];const cx={focus_handle:()=>({focus(){}}),notify:noop,stop_propagation:noop,timer:{every:noop,after:noop},spawn(fn){tasks.push(fn(cx))}};
+ const tasks=[];const cx={focus_handle:()=>({focus(){},is_focused:()=>false}),notify:noop,stop_propagation:noop,timer:{every:noop,after:noop},spawn(fn){tasks.push(fn(cx))}};
  const p=new Changes();p.refresh=noop;p.init({},cx);p.root='/repo';p.context={key:JSON.stringify({cwd:'/repo',on:null})};
  p.suggestion.value='Fix root discovery';p.suggestion.fingerprint='one';p.suggestion.call=async()=>snap();
  return {p,cx,tasks};
@@ -94,6 +94,29 @@ await test('a hidden Changes panel schedules no generation and catches up when s
  shownLayout.children[0].children[0].active='files';p.suggest(cx);assert.equal(timers,0);
  p.render(cx);assert.equal(timers,0);
  shownLayout.children[0].children[0].active='changes';p.render(cx);assert.equal(timers,1);
+});
+
+await test('only manual refresh spins, for a full turn or until Git finishes',async()=>{
+ const {p,cx,tasks}=setup();delete p.refresh;let finish,delay;
+ cx.timer.after=(ms,fn)=>{delay=ms;finish=fn;};git=async()=>({code:1});
+ const rotation=()=>{spin=0;p.render(cx);return spin;};
+ p.refresh(cx);assert.equal(rotation(),0);await tasks[0];
+ elements.get('changes-refresh').click({},cx);assert.ok(rotation()>0);assert.equal(spin,delay);
+ await tasks[1];assert.equal(rotation(),delay);finish(cx);assert.equal(rotation(),0);
+ elements.get('changes-refresh').key({key:'enter'},cx);finish(cx);assert.equal(rotation(),delay);
+ await tasks[2];assert.equal(rotation(),0);
+});
+
+await test('Changes refresh during a scan rechecks Git once and keeps the draft',async()=>{
+ const {p,cx,tasks}=setup();delete p.refresh;p.watch=noop;p.closed=true;p.setMessage('Draft','manual');
+ let reads=0;
+ git=async(_,args)=>({code:0,stdout:args.includes('status')?(++reads===1?' M old\0':' M new\0?? added\0'):args.includes('--show-toplevel')?'/repo':''});
+ p.render(cx);
+ const button=elements.get('changes-refresh');assert.ok(button);
+ button.click({},cx);button.click({},cx);p.refresh(cx);
+ assert.equal(tasks.length,1);
+ await tasks[0];assert.equal(tasks.length,2);await tasks[1];
+ assert.equal(reads,2);assert.equal(p.files.map(f=>f.path).join(','),'new,added');assert.equal(p.message,'Draft');
 });
 
 await test('slow Git reads cannot block a new visit or overwrite it after returning to the original folder',async()=>{

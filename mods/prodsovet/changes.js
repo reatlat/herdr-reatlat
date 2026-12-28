@@ -41,9 +41,12 @@ function diffRows(lines) {
   });
 }
 
+const TURN_MS = 600;
+
 export class Changes {
   init(_props, cx) {
     this.files = []; this.rows = []; this.diffWidth = 0; this.message = ""; this.messageOrigin = "empty"; this.handle = cx.focus_handle();
+    this.refreshFocus = cx.focus_handle();
     this.suggestion = new CommitSuggestion(async (mode, value) => {
       const r = await python([`${appHome()}/mods/prodsovet/commit-message.py`, mode, value], { timeout: 90000 });
       const data = JSON.parse(r.stdout);
@@ -60,7 +63,7 @@ export class Changes {
     this.input.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });
     this.input.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
     this.refresh(cx);
-    cx.timer.every(10000, (cx) => this.refresh(cx));
+    cx.timer.every(10000, cx => { if (!this.loading) this.refresh(cx); });
   }
 
   current(context) {
@@ -90,6 +93,19 @@ export class Changes {
     });
   }
 
+  reload(cx) {
+    this.refresh(cx);
+    const context = this.context;
+    const turn = context.turn = {};
+    cx.timer.after(TURN_MS, cx => {
+      if (context.turn !== turn) return;
+      context.turn = null;
+      cx.notify();
+    });
+    context.manual = this.loading;
+    cx.notify();
+  }
+
   refresh(cx) {
     const place = location(), { cwd, on } = place, next = JSON.stringify(place);
     if (next !== this.context?.key) {
@@ -101,7 +117,8 @@ export class Changes {
       this.input.set_loading(false);
       this.setLines([]); this.setMessage("", "empty"); this.error = null; this.note = null; this.closed = false; this.limited = false;
     }
-    if (!cwd || this.loading || this.busy) return;
+    if (!cwd || this.busy) return;
+    if (this.loading) { this.context.again = true; return; }
     const context = this.context;
     this.loading = true;
     cx.spawn(async (cx) => {
@@ -145,7 +162,14 @@ export class Changes {
         }
         if (this.current(context)) this.suggest(cx);
       } catch (e) { if (this.current(context)) this.error = String(e); }
-      finally { if (this.context === context) this.loading = false; cx.notify(); }
+      finally {
+        if (this.context === context) {
+          this.loading = false;
+          if (context.again) { context.again = false; this.refresh(cx); }
+          else context.manual = false;
+        }
+        cx.notify();
+      }
     });
   }
 
@@ -261,6 +285,7 @@ export class Changes {
     if (shown && this.shown === false && !this.loading) this.suggest(cx);
     this.shown = shown;
     const t = theme(), add = this.files.reduce((n, f) => n + f.add, 0), del = this.files.reduce((n, f) => n + f.del, 0);
+    const spinning = Boolean(this.context?.turn || this.context?.manual);
     const enabled = Boolean(this.message.trim() && this.root && !this.busy && !this.loading && !(this.messageOrigin === "auto" && this.suggestion.busy));
     const agency = style("agency") === true;
     const tone = (st) => (st === "A" ? t.done : st === "M" ? t.working : t.blocked);
@@ -271,7 +296,17 @@ export class Changes {
       .child(h_flex().h(metric("files.toolbar")).flex_none().px(10).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().font_weight(appearance().weights.semibold).when(Boolean(labelFont()), (el) => el.font_family(labelFont())).child(labelFont() ? "CHANGES" : "Changes"))
         .child(div().px(5).py(1).rounded(radius(4)).border_1().border_color(t.border).text_size(10).text_color(t.muted).when(Boolean(labelFont()), (el) => el.font_family(labelFont())).child(`${this.files.length} files`))
-        .child(div().flex_1()).child(div().text_size(11).text_color(agency ? t.done : t.ansi2).child(`+${add}`)).child(div().text_size(11).text_color(agency ? t.blocked : t.ansi1).child(`−${del}`)))
+        .child(div().flex_1()).child(div().text_size(11).text_color(agency ? t.done : t.ansi2).child(`+${add}`)).child(div().text_size(11).text_color(agency ? t.blocked : t.ansi1).child(`−${del}`))
+        .child(h_flex().id("changes-refresh").role("button").accessibility_label("Refresh changes").tooltip("Refresh changes")
+          .track_focus(this.refreshFocus).tab_stop(true).size(24).flex_none().items_center().justify_center().rounded(radius(5))
+          .text_color(spinning ? t.accent : t.muted).cursor_pointer().hover(el => el.bg(t.hover).text_color(t.foreground))
+          .when(this.refreshFocus.is_focused(), el => el.bg(t.hover).text_color(t.foreground))
+          .on_click((_e, cx) => this.reload(cx))
+          .on_key_down((e, cx) => {
+            if (!["enter", "return", "space"].includes(e.key)) return;
+            cx.stop_propagation(); this.reload(cx);
+          })
+          .child(svg("mods/prodsovet/art/px/refresh.svg").size(15).when(spinning, icon => icon.spin(TURN_MS)))))
       // overflow_y_scrollbar() wraps the list, so its flex sizing never reached the panel's layout.
       .child(div().flex_1().min_h(44).max_h(this.files.length * 28 + 12).relative().border_b(1).border_color(t.border)
         .child(v_flex().id("changes-list").absolute().inset_0().overflow_y_scroll().p(6).children(this.files.map((f) => {
