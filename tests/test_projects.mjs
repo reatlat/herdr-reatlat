@@ -78,6 +78,19 @@ const text=n=>typeof n==='string'||typeof n==='number'?String(n):n?._children?.m
 const git=(cwd,...args)=>{const r=spawnSync('git',args,{cwd,encoding:'utf8'});assert.equal(r.status,0,r.stderr);return r.stdout.trim();};
 let n=0;
 async function test(name,fn){await fn();console.log(`ok ${++n} - ${name}`);}
+await test('focus routing is written after the draw and keeps the newest focus',async()=>{
+ const {routeFocus}=contextModule.namespace,saved=focusNow,key='files.agents';
+ try{
+  focusNow=()=>({space:'main',terminal:'t1'});routeFocus(cx);
+  assert.equal(state.get(key),undefined,'no shared write while drawing');
+  focusNow=()=>({space:'main',terminal:'t2'});routeFocus(cx);await flush();
+  assert.deepEqual(plain(state.get(key)),{main:'t2'});
+  focusNow=()=>({space:'other',terminal:'t9'});routeFocus(cx);await flush();
+  assert.deepEqual(plain(state.get(key)),{main:'t2',other:'t9'});
+  focusNow=()=>({space:'main',agent:'a1'});routeFocus(cx);await flush();
+  assert.deepEqual(plain(state.get(key)),{main:'t2',other:'t9'},'focus without a terminal keeps the route');
+ }finally{focusNow=saved;state.delete(key);}
+});
 try {
  const repo=path.join(temp,'project'),wt=path.join(temp,'feature');fs.mkdirSync(repo);
  git(repo,'init','-q');git(repo,'-c','user.name=Test','-c','user.email=test@example.test','commit','--allow-empty','-qm','initial');

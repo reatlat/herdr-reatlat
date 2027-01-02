@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // One checkout scope for sidebar, tabs, keyboard navigation and project opening.
-import { spaces, panes, shared, run, openOverlay } from "herdr";
+import { spaces, panes, shared, setShared, focused, run, openOverlay } from "herdr";
 import { workspace } from "./filesystem.js";
 import { pathKey } from "./project-model.js";
 import { advanced } from "./appearance.js";
@@ -9,6 +9,22 @@ export function checkoutIdentity(space) {
   const cwd = workspace(space.id).cwd || space.folder;
   const meta = (shared("projects.checkouts.v1") ?? {})[pathKey(space.machine, cwd)];
   return pathKey(space.machine, meta?.root || cwd);
+}
+
+let routed = "", routing = false;
+export function routeFocus(cx) {
+  const key = f => f?.terminal && f.space ? JSON.stringify([f.space, f.terminal]) : routed;
+  if (routing || key(focused()) === routed) return;
+  routing = true;
+  cx.spawn(async () => {
+    try {
+      await null;
+      const f = focused(), agents = shared("files.agents") ?? {};
+      if (!f?.terminal || !f.space) return;
+      if (agents[f.space] !== f.terminal) setShared("files.agents", { ...agents, [f.space]: f.terminal });
+      routed = key(f);
+    } finally { routing = false; }
+  });
 }
 
 export function preferredSpace(candidates, all = panes()) {

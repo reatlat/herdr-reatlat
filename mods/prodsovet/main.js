@@ -1,6 +1,6 @@
 import { SidebarDiagnostics } from "./sidebar-diagnostics.js";
 import { stored } from "./storage.js";
-import { appearance, fontSize, metric, radius, style, labelFont, brandFont, advanced } from "./appearance.js";
+import { appearance, fontSize, metric, radius, style, labelFont, brandFont, advanced, pinLayout } from "./appearance.js";
 // SPDX-License-Identifier: Apache-2.0
 // ProdAdvice for Herdr: customized interface and behavior, 2026. See NOTICE.
 // ProdAdvice: custom workspace features with the standard Herdr styling.
@@ -12,7 +12,7 @@ import { agents, panes, props, run, theme, home, readTextFile, layout, window, s
 import { conversationTitle, watchConversationTitles } from "./antigravity-titles.js";
 import { panePalette, styledLayout, withTerminal } from "./palette.js";
 import OpenProject from "./open-project.js";
-import { openProjectDialog, nextProjectTab, openSessionMenu } from "./project-context.js";
+import { openProjectDialog, nextProjectTab, openSessionMenu, routeFocus } from "./project-context.js";
 import { Agents } from "./agents.js";
 import { ProjectGroupMenu } from "./projects.js";
 import { Spaces } from "./spaces.js";
@@ -557,12 +557,11 @@ export default class ProdSovet extends View {
     return this.draw(cx);
   }
   draw(cx) {
-    const f = focused();
-    if (f?.terminal && f?.space) {
-      const agents = shared("files.agents") ?? {};
-      if (agents[f.space] !== f.terminal) setShared("files.agents", { ...agents, [f.space]: f.terminal });
-    }
-    return this.impl.render(cx);
+    pinLayout(true);
+    try {
+      routeFocus(cx);
+      return this.impl.render(cx);
+    } finally { pinLayout(false); }
   }
   async close(cx) {
     await this.impl.close?.(cx);

@@ -7,8 +7,8 @@ const root=fileURLToPath(new URL('..',import.meta.url));
 let active='PA-Light';
 const context=vm.createContext({JSON,Object,Number,Error});
 const modules=new Map();
-let dark=true;
-const host=new vm.SyntheticModule(['shared','settings'],function(){this.setExport('shared',key=>key==='layout'?active:undefined);this.setExport('settings',()=>({dark}))},{context});
+let dark=true,layoutReads=0;
+const host=new vm.SyntheticModule(['shared','settings'],function(){this.setExport('shared',key=>key==='layout'?(layoutReads++,active):undefined);this.setExport('settings',()=>({dark}))},{context});
 async function load(file){
  if(modules.has(file))return modules.get(file);
  const mod=new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context,identifier:file});modules.set(file,mod);
@@ -106,5 +106,15 @@ test('light mode releases a dark agent background and transparent terminal',()=>
  const next=p.styledLayout(tree,{app:'codex',status:'working'},false);
  assert.equal(next.children[0].content.pane.background,'background');assert.equal(next.terminal_opacity,undefined);
  assert.equal(p.enabled(tree,false),false);assert.equal(next.children[0].content.pane.radius,10);
+});
+test('a draw reads the layout once and never keeps it past the draw or the next one',()=>{
+ active='DarkPhoenix';layoutReads=0;a.profileName();assert.equal(layoutReads,1);
+ layoutReads=0;a.pinLayout(true);
+ for(let i=0;i<50;i++){a.radius(8);a.fontSize('files.body');a.style('agency');a.labelFont();a.advanced();}
+ assert.equal(layoutReads,1);assert.equal(a.advanced(),true);
+ active=undefined;layoutReads=0;a.pinLayout(true);assert.equal(a.advanced(),false);assert.equal(layoutReads,1);
+ active='PA-Light';a.pinLayout(true);assert.equal(a.advanced(),false);
+ a.pinLayout(false);active='DarkPhoenix';assert.equal(a.advanced(),true);
+ active='PA-Light';
 });
 console.log(`${count} appearance tests passed`);

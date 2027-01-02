@@ -30,14 +30,15 @@ import { shared, settings } from "herdr";
 export const allProfiles = ''' + json.dumps(profiles, ensure_ascii=False, indent=2) + ''';
 // Earlier layout names (0.3 and a short-lived 0.4 draft), still recognized while an old install is around.
 const FORMER = { "PA-Advanced": "DarkPhoenix", "ProdAdvice": "PA-Light", "ProdAdvice2": "DarkPhoenix", "ProdAdvice-Light": "PA-Light", "ProdAdvice-Advanced": "DarkPhoenix" };
+let pinned;
+export function pinLayout(on) { pinned = on ? shared("layout") ?? "PA-Light" : undefined; }
 export function profileName() {
-  const name = FORMER[shared("layout")] ?? shared("layout");
+  const layout = pinned ?? shared("layout"), name = FORMER[layout] ?? layout;
   return Object.prototype.hasOwnProperty.call(allProfiles, name) ? name : "PA-Light";
 }
 export function appearance(name = profileName()) {
   return allProfiles[FORMER[name] ?? name] ?? allProfiles["PA-Light"];
 }
-// The full layout: project tree, GitHub panel and the agency look.
 export const advanced = () => profileName() === "DarkPhoenix";
 function value(group, key) {
   const result = key.split(".").reduce((node, part) => node?.[part], appearance()[group]);
