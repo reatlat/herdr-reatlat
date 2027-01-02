@@ -8,12 +8,7 @@ DarkPhoenix started as a fork of [ProdAdvice](https://github.com/Dan4eck/herdr-p
 
 ![DarkPhoenix with four coding agents and the Changes panel open](preview.png)
 
-<details>
-<summary>Four agents with the Changes panel closed</summary>
-
 ![Claude Code, Codex, Grok Build and GitHub Copilot in a two-by-two split](preview-agents.png)
-
-</details>
 
 ## Project groups
 
