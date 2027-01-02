@@ -1,8 +1,8 @@
 # DarkPhoenix
 
-Every agent, under its project. Projects, worktrees and agent sessions share one sidebar tree, and each agent has an animated pixel mascot that works, waits for you or rests. Beside the terminal: file tabs with an editor and Markdown preview, project search, Git Changes, GitHub and Issues. Drag a file into a terminal to paste its path. Fork a Claude Code or Codex conversation with one key. English interface. macOS, plus a Windows port. The layout is DarkPhoenix.
+Every agent, under its project. Projects, worktrees and agent sessions share one sidebar tree, and each agent has an animated pixel mascot that works, waits for you or rests. Beside the terminal: file tabs with an editor and Markdown preview, project search, Git Changes, History and Issues. Drag a file into a terminal to paste its path. Fork a Claude Code or Codex conversation with one key. English interface. macOS, plus a Windows port. The layout is DarkPhoenix.
 
-![Illustration of DarkPhoenix with fictional data](preview.png)
+![DarkPhoenix with four coding agents and a Git diff](preview.png)
 
 **Adding it:** the package needs more than `layouts/` and `mods/`. DarkPhoenix uses
 the themes `DarkPhoenix-night` and `DarkPhoenix-day` and key bindings, which a plain
@@ -22,7 +22,7 @@ The root is a row. Left sidebar: 241 px (min 44 / max 480), with a 42 px brand
 header, the PROJECTS / SESSIONS tree (min 90) and the 69 px stock workspace footer.
 The work column has 42 px tabs, a flexible body and a 20 px status strip. The body
 has 8 px padding and gap. Right panel: 294 px (min 280 / max 900), a stack of Files,
-Changes, GitHub and Issues. Pane headers are 30 px with radius 0, gap 8 and a
+Changes, History and Issues. Pane headers are 30 px with radius 0, gap 8 and a
 one-pixel border; the focused pane's border uses the accent color. Terminal padding
 is 14/12. Mod type sizes and main row heights come from appearance_profiles.json.
 Each profile owns a full independent set of values; see APPEARANCE.md.
@@ -32,9 +32,7 @@ DarkPhoenix uses the agency-page look: canvas #000000, chrome #030403, terminal
 Bodoni 72 brand title, JetBrains Mono labels and its own DarkPhoenix-day paper
 palette. On Windows the Mac fonts fall back to system ones.
 
-The illustration in preview.png is made from preview.html and fictional data;
-it is not a screenshot or native rendering evidence. Its artwork is the shipped
-mascot sprites.
+[View the same workspace with the Changes panel closed](preview-agents.png).
 
 ## How it behaves
 

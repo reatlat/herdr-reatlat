@@ -6,7 +6,14 @@ DarkPhoenix is a square-cornered layout for [Herdr](https://github.com/herdrdev/
 
 DarkPhoenix started as a fork of [ProdAdvice](https://github.com/Dan4eck/herdr-prodsovet) by [Daniel (Dan4eck)](https://github.com/Dan4eck) and its contributors. I wanted to keep the layout I liked and make it my own. That grew into machine-level project groups, a Copilot mascot, and four palettes built around the same square layout. Thanks to Daniel and everyone who worked on the original. DarkPhoenix is still a fork, with its own direction.
 
-![Illustration of DarkPhoenix with fictional data, not a screenshot](preview.png)
+![DarkPhoenix with four coding agents and the Changes panel open](preview.png)
+
+<details>
+<summary>Four agents with the Changes panel closed</summary>
+
+![Claude Code, Codex, Grok Build and GitHub Copilot in a two-by-two split](preview-agents.png)
+
+</details>
 
 ## Project groups
 
@@ -26,7 +33,7 @@ Use the Herdr machine name, or `null` for the local machine. The app saves subse
 
 ## Install
 
-Clone [this fork](https://github.com/reatlat/herdr-reatlat) and run the installer from its root. You need Herdr (opened at least once), Python, and ripgrep. History uses Git. The Issues panel also uses `gh`. To have an agent install it, give them this:
+Clone [this fork](https://github.com/reatlat/herdr-darkphoenix) and run the installer from its root. You need Herdr (opened at least once), Python, and ripgrep. History uses Git. The Issues panel also uses `gh`. To have an agent install it, give them this:
 
 ```text
 Install the Herdr layout DarkPhoenix from this checkout. Read ACCESS.md and tell me what the mods run and read.
